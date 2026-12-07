@@ -1,0 +1,9 @@
+# core.autocrlf=true with no .gitattributes showed 110 files as modified with
+# zero line changes, purely from CRLF conversion on checkout. Pinning the
+# working-tree ending to LF keeps every clone identical and prevents the
+# line-ending churn that has damaged this source tree before.
+* text=auto eol=lf
+
+# Never run newline conversion over binary assets.
+*.png binary
+*.ico binary
