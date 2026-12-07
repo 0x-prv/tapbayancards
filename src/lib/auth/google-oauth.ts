@@ -1,20 +1,11 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import type { SanitizedFetchException } from "../security/fetch-diagnostics.ts";
-import type { D1Database } from "@cloudflare/workers-types";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { sanitizeFetchException } from "../security/fetch-diagnostics.ts";
 import { requireDatabase } from "../db/client.ts";
 import { hashToken } from "./token-hash.ts";
-import { getOwnerSessionFromToken, createOwnerSession } from "./owner-session.ts";
-
-export const GOOGLE_STATE_TTL_SECONDS = 10 * 60;
-export const GOOGLE_BROWSER_COOKIE = "tapbayan_google_browser";
-const GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
-const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
-const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+import { prepareOwnerSession } from "./owner-session.ts";
 
 export type GooglePurpose = "link" | "recover";
-export type GoogleOAuthEnv = { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; GOOGLE_REDIRECT_URI?: string; NEXT_PUBLIC_SITE_URL?: string };
-type OAuthState = { purpose: GooglePurpose; card_id: string | null; owner_session_id: string | null; nonce: string; pkce_verifier: string; browser_binding_hash: string; expires_at: string };
 
 export class GoogleOAuthError extends Error {
   readonly stage: string;
@@ -22,149 +13,9 @@ export class GoogleOAuthError extends Error {
   constructor(stage: string, code: string) { super(code); this.stage = stage; this.code = code; this.name = "GoogleOAuthError"; }
 }
 
-function oauthEnv(): GoogleOAuthEnv {
-  try { return getCloudflareContext({ async: false }).env as GoogleOAuthEnv; }
-  catch { return process.env as GoogleOAuthEnv; }
-}
-
 export function logGoogleOAuthFailure(stage: string, code: string): void {
   console.error(JSON.stringify({ event: "google_oauth_failure", stage, code }));
 }
-
-function requiredConfig(env = oauthEnv()) {
-  const clientId = env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri = env.GOOGLE_REDIRECT_URI?.trim();
-  if (!clientId || !clientSecret || !redirectUri) throw new GoogleOAuthError("configuration", "missing_google_oauth_binding");
-  let parsed: URL;
-  try { parsed = new URL(redirectUri); } catch { throw new GoogleOAuthError("configuration", "invalid_redirect_uri"); }
-  if (parsed.protocol !== "https:" && process.env.NODE_ENV === "production") throw new GoogleOAuthError("configuration", "insecure_redirect_uri");
-  if (parsed.pathname !== "/api/auth/google/callback" || parsed.search || parsed.hash) throw new GoogleOAuthError("configuration", "invalid_redirect_uri");
-  const siteUrl = env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!siteUrl && process.env.NODE_ENV === "production") throw new GoogleOAuthError("configuration", "site_origin_missing");
-  if (siteUrl) {
-    try { if (new URL(siteUrl).origin !== parsed.origin) throw new GoogleOAuthError("configuration", "redirect_uri_origin_mismatch"); }
-    catch (error) { if (error instanceof GoogleOAuthError) throw error; throw new GoogleOAuthError("configuration", "invalid_site_origin"); }
-  }
-  return { clientId, clientSecret, redirectUri };
-}
-
-function randomValue(size = 32): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(size)); let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-async function challenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  let binary = ""; for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-export function browserCookieAttributes(requestUrl: string, maxAge: number): string {
-  const secure = new URL(requestUrl).protocol === "https:" || process.env.NODE_ENV === "production";
-  return `Path=/api/auth/google; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
-
-export async function startGoogleOAuth(input: { purpose: GooglePurpose; ownerToken?: string; database?: D1Database; env?: GoogleOAuthEnv }) {
-  const config = requiredConfig(input.env);
-  let ownerSession: Awaited<ReturnType<typeof getOwnerSessionFromToken>> = null;
-  if (input.purpose === "link") {
-    try { ownerSession = await getOwnerSessionFromToken(input.ownerToken, input.database); }
-    catch { throw new GoogleOAuthError("database", "owner_session_lookup_failed"); }
-    if (!ownerSession) throw new GoogleOAuthError("owner_session", "invalid_owner_session");
-  }
-  const state = `${input.purpose}.${randomValue()}`;
-  const nonce = randomValue(); const verifier = randomValue(48); const browserBinding = randomValue();
-  const expiresAt = new Date(Date.now() + GOOGLE_STATE_TTL_SECONDS * 1000).toISOString();
-  try {
-    await requireDatabase(input.database).prepare("INSERT INTO google_oauth_states (state_hash, purpose, card_id, owner_session_id, nonce, pkce_verifier, browser_binding_hash, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-      .bind(await hashToken(state), input.purpose, ownerSession?.cardId ?? null, ownerSession?.sessionId ?? null, nonce, verifier, await hashToken(browserBinding), expiresAt).run();
-  } catch { throw new GoogleOAuthError("database", "oauth_state_persist_failed"); }
-  const url = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
-  url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: config.redirectUri, response_type: "code", scope: "openid email", state, nonce, code_challenge: await challenge(verifier), code_challenge_method: "S256", prompt: "select_account" }).toString();
-  return { authorizationUrl: url.toString(), browserBinding };
-}
-
-export async function consumeOAuthState(state: string, browserBinding: string | undefined, database?: D1Database): Promise<OAuthState> {
-  const db = requireDatabase(database); const stateHash = await hashToken(state);
-  let row: OAuthState | null;
-  try {
-    row = await db.prepare("DELETE FROM google_oauth_states WHERE state_hash = ?1 AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now') RETURNING purpose, card_id, owner_session_id, nonce, pkce_verifier, browser_binding_hash, expires_at").bind(stateHash).first<OAuthState>();
-    if (!row) {
-      await db.prepare("DELETE FROM google_oauth_states WHERE state_hash = ?1").bind(stateHash).run();
-      throw new GoogleOAuthError("state", "missing_expired_or_replayed_state");
-    }
-  } catch (error) { if (error instanceof GoogleOAuthError) throw error; throw new GoogleOAuthError("database", "oauth_state_consume_failed"); }
-  if (!browserBinding || await hashToken(browserBinding) !== row.browser_binding_hash) throw new GoogleOAuthError("browser_binding", "browser_binding_mismatch");
-  return row;
-}
-
-export async function exchangeAndVerifyGoogleCode(input: { code: string; verifier: string; nonce: string; env?: GoogleOAuthEnv }): Promise<{ subject: string; email: string }> {
-  const config = requiredConfig(input.env);
-  let response: Response;
-  try {
-    response = await fetch(GOOGLE_TOKEN_ENDPOINT, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code: input.code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri, grant_type: "authorization_code", code_verifier: input.verifier }), cache: "no-store" });
-  } catch { throw new GoogleOAuthError("token_exchange", "token_endpoint_unavailable"); }
-  if (!response.ok) throw new GoogleOAuthError("token_exchange", "token_exchange_rejected");
-  const tokens = await response.json().catch(() => null) as { id_token?: unknown } | null;
-  if (!tokens || typeof tokens.id_token !== "string") throw new GoogleOAuthError("token_exchange", "id_token_missing");
-  let claims;
-  try { ({ payload: claims } = await jwtVerify(tokens.id_token, GOOGLE_JWKS, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience: config.clientId, requiredClaims: ["sub", "email", "email_verified", "nonce", "exp"] })); }
-  catch { throw new GoogleOAuthError("token_verification", "id_token_invalid"); }
-  if (claims.nonce !== input.nonce) throw new GoogleOAuthError("token_verification", "nonce_mismatch");
-  if (claims.email_verified !== true || typeof claims.email !== "string" || !claims.email || typeof claims.sub !== "string" || !claims.sub) throw new GoogleOAuthError("token_verification", "email_not_verified_or_identity_incomplete");
-  return { subject: claims.sub, email: claims.email };
-}
-
-export async function linkGoogleAccount(input: { cardId: string; subject: string; email: string; database?: D1Database }): Promise<void> {
-  const db = requireDatabase(input.database);
-  try {
-    const subjectOwner = await db.prepare("SELECT card_id FROM owner_google_accounts WHERE google_sub = ?1").bind(input.subject).first<{ card_id: string }>();
-    if (subjectOwner && subjectOwner.card_id !== input.cardId) throw new GoogleOAuthError("account_linking", "google_account_already_linked");
-    const row = await db.prepare("SELECT google_sub FROM owner_google_accounts WHERE card_id = ?1").bind(input.cardId).first<{ google_sub: string }>();
-    if (row && row.google_sub !== input.subject) throw new GoogleOAuthError("account_linking", "card_already_linked");
-    if (row) {
-      await db.prepare("UPDATE owner_google_accounts SET email = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE card_id = ?2 AND google_sub = ?3").bind(input.email, input.cardId, input.subject).run();
-    } else {
-      await db.prepare("INSERT INTO owner_google_accounts (card_id, google_sub, email) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM nfc_cards c JOIN owner_credentials oc ON oc.card_id = c.id WHERE c.id = ?1 AND c.status = 'active' AND oc.claimed_at IS NOT NULL)").bind(input.cardId, input.subject, input.email).run();
-      const verify = await db.prepare("SELECT card_id FROM owner_google_accounts WHERE card_id = ?1 AND google_sub = ?2").bind(input.cardId, input.subject).first();
-      if (!verify) throw new GoogleOAuthError("account_linking", "card_ownership_not_valid");
-    }
-  } catch (error) { if (error instanceof GoogleOAuthError) throw error; throw new GoogleOAuthError("database", "google_account_write_failed"); }
-}
-
-export async function recoverGoogleOwner(subject: string, database?: D1Database) {
-  const db = requireDatabase(database);
-  try {
-    const row = await db.prepare("SELECT a.card_id FROM owner_google_accounts a JOIN nfc_cards c ON c.id = a.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE a.google_sub = ?1 AND c.status = 'active' AND oc.claimed_at IS NOT NULL").bind(subject).first<{ card_id: string }>();
-    if (!row) throw new GoogleOAuthError("account_linking", "google_account_not_linked");
-    return await createOwnerSession(row.card_id, db);
-  } catch (error) { if (error instanceof GoogleOAuthError) throw error; throw new GoogleOAuthError("database", "google_account_lookup_failed"); }
-}
-
-export async function getLinkedGoogleAccount(cardId: string, database?: D1Database): Promise<{ linked: boolean }> {
-  try { const row = await requireDatabase(database).prepare("SELECT 1 AS linked FROM google_owner_accounts WHERE card_id = ?1 AND email_verified = 1").bind(cardId).first(); return { linked: Boolean(row) }; }
-  catch { throw new GoogleOAuthError("database", "google_account_lookup_failed"); }
-}
-
-export async function getOAuthStateForCallback(state: string, browserBinding: string | undefined, database?: D1Database) {
-  return consumeOAuthState(state, browserBinding, database);
-}
-
-export function parseOAuthPurpose(state: string | null): GooglePurpose | null {
-  const prefix = state?.split(".", 1)[0]; return prefix === "link" || prefix === "recover" ? prefix : null;
-}
-
-export function getOAuthFailureTarget(purpose: GooglePurpose | null): string {
-  return purpose === "link" ? "/my-card?google=link_failed" : "/recover?google=recovery_failed";
-}
-
-export function assertLinkOwnerSession(session: { sessionId: string; cardId: string } | null, state: { card_id: string | null; owner_session_id: string | null }): asserts session is { sessionId: string; cardId: string } {
-  if (!session || session.cardId !== state.card_id || session.sessionId !== state.owner_session_id) throw new GoogleOAuthError("owner_session", "owner_session_changed_or_expired");
-}
-
-export function getGoogleConfig(env?: GoogleOAuthEnv) { return requiredConfig(env); }
 
 // ---------------------------------------------------------------------------
 // Transaction-backed authorization flow.
@@ -173,11 +24,13 @@ export function getGoogleConfig(env?: GoogleOAuthEnv) { return requiredConfig(en
 // ten minutes and are consumed exactly once, so a replayed callback cannot
 // complete. Errors carry only an allowlisted stage/classification pair: the
 // provider's response body may name the client secret or the owner's email.
+//
+// An earlier state-cookie implementation used to sit above this one. It read
+// config through getCloudflareContext and wrote to `owner_google_accounts` and
+// `google_oauth_states`; neither table was ever created by a migration and
+// nothing imported any of its sixteen exports, so it was removed rather than
+// left to look like a second supported path.
 // ---------------------------------------------------------------------------
-
-import { customFetch } from "jose";
-import { sanitizeFetchException } from "../security/fetch-diagnostics.ts";
-import { prepareOwnerSession } from "./owner-session.ts";
 
 const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
 const oauthEncoder = new TextEncoder();
@@ -423,7 +276,24 @@ export async function finishGoogleAuthorization(
     } catch (error) {
       throw operationError("owner_link", errorClass(error));
     }
-    if (!result.meta.changes) throw operationError("owner_link", "owner_session_invalid_or_google_subject_mismatch");
+    if (!result.meta.changes) {
+      // Zero rows has two quite different causes: the owner session no longer
+      // satisfies the guard, or the card is already linked to another Google
+      // account and the upsert's WHERE refused to overwrite it. Telling them
+      // apart is what lets the UI name a fix the owner can actually carry out.
+      let existing: { google_sub: string } | null = null;
+      try {
+        existing = await db
+          .prepare("SELECT google_sub FROM google_owner_accounts WHERE card_id = ?1 AND google_sub <> ?2")
+          .bind(tx.card_id, sub)
+          .first<{ google_sub: string }>();
+      } catch {
+        // A failed lookup only costs the more specific message, so fall through
+        // to the general classification rather than reporting a database error.
+      }
+      if (existing) throw operationError("owner_link", "card_linked_to_different_google_account");
+      throw operationError("owner_link", "owner_session_invalid_or_google_subject_mismatch");
+    }
     return { purpose: tx.purpose, returnPath: tx.return_path, linked: true, sub };
   }
 

@@ -20,7 +20,7 @@ function clearStateCookie(response: NextResponse, request: NextRequest) {
 
 // Failures reveal nothing beyond the mode the owner was in: a link attempt
 // returns to account settings, a recovery attempt to the recovery page.
-function failureRedirect(request: NextRequest, purpose: GooglePurpose | null, reason: "failed" | "cancelled") {
+function failureRedirect(request: NextRequest, purpose: GooglePurpose | null, reason: "failed" | "cancelled" | "already-linked") {
   const target = new URL(purpose === "link" ? "/my-card?section=privacy-security" : "/recover", request.url);
   target.searchParams.set("method", "google");
   target.searchParams.set("google", reason);
@@ -66,6 +66,11 @@ export async function GET(request: NextRequest) {
       classification: error instanceof GoogleOAuthOperationError ? error.classification : "unexpected_error",
       ...googleOAuthConfigurationStatus(),
     });
-    return failureRedirect(request, purpose, "failed");
+    // One classification names a state the owner can resolve themselves, so it
+    // travels back as its own value instead of a generic failure.
+    const reason = error instanceof GoogleOAuthOperationError && error.classification === "card_linked_to_different_google_account"
+      ? "already-linked"
+      : "failed";
+    return failureRedirect(request, purpose, reason);
   }
 }

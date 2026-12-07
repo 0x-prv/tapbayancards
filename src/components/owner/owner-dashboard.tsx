@@ -1096,25 +1096,42 @@ function GoogleAccountPanel() {
     const [canDisconnect, setCanDisconnect] = useState(false);
     const [googleEmail, setGoogleEmail] = useState<any>(null);
     const [message, setMessage] = useState("");
+    // The route reports the link as `linked`, matching the google_owner_accounts
+    // column; reading any other key here silently pins the panel to "not
+    // connected" however the database actually looks.
+    function applyAccount(body: { linked?: unknown; email?: unknown; canDisconnect?: unknown }) {
+        setConnected(Boolean(body.linked));
+        setGoogleEmail(body.email ?? null);
+        setCanDisconnect(Boolean(body.canDisconnect));
+    }
     useEffect(() => {
+        // The OAuth callback redirects back carrying its outcome. "already-linked"
+        // names a state the owner can clear themselves, so it earns its own
+        // instruction rather than a generic failure. It is applied alongside the
+        // status fetch so the panel never sets state straight from the effect.
+        const outcome = new URLSearchParams(window.location.search).get("google");
+        const outcomeMessage = outcome === "already-linked"
+            ? "This card is already linked to a different Google account. Disconnect it first, then connect the new one."
+            : outcome === "failed" ? "Google sign-in could not be completed. Please try again."
+            : outcome === "cancelled" ? "Google sign-in was cancelled."
+            : "";
         void fetch("/api/owner/google-account", { credentials: "same-origin", cache: "no-store" }).then((response) => response.json()).then((body) => {
-            if (body.success) {
-                setConnected(Boolean(body.connected));
-                setGoogleEmail(body.email ?? null);
-                setCanDisconnect(Boolean(body.canDisconnect));
-            }
-        }).catch(() => setMessage("Google account status is temporarily unavailable."));
+            if (body.success) applyAccount(body);
+            if (outcomeMessage) setMessage(outcomeMessage);
+        }).catch(() => setMessage(outcomeMessage || "Google account status is temporarily unavailable."));
     }, []);
     async function disconnect() {
         if (!window.confirm("Disconnect Google from this card? A current private recovery link must remain available.")) return;
-        const response = await fetch("/api/owner/google-account", { method: "DELETE", credentials: "same-origin" });
+        const response = await fetch("/api/owner/google-account", { method: "DELETE", credentials: "same-origin", headers: { accept: "application/json" } });
         const body = await response.json().catch(() => null);
         if (!response.ok || !body?.success) {
             setMessage(body?.error || "Google could not be disconnected.");
             return;
         }
-        setConnected(false);
-        setMessage("Google account disconnected.");
+        // DELETE answers with the same shape as GET, so the panel re-renders from
+        // the response instead of refetching and racing its own state.
+        applyAccount(body);
+        setMessage("Google account disconnected. You can reconnect it at any time.");
     }
     return <div className="border-y border-border py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1127,13 +1144,13 @@ function GoogleAccountPanel() {
         </div>
         {connected ? <div className="flex flex-wrap gap-2">
           {!googleEmail ? <GoogleLinkButton label="Update email" className="btn btn-secondary min-h-11" /> : null}
-          <button type="button" onClick={() => void disconnect()} className="btn btn-outline min-h-11">
+          {canDisconnect ? <button type="button" onClick={() => void disconnect()} className="btn btn-outline min-h-11">
             Disconnect Google
-          </button>
+          </button> : null}
         </div> : <GoogleLinkButton label="Connect Google" className="btn btn-secondary min-h-11" />}
       </div>
-      {connected && !canDisconnect ? <p className="mt-3 text-sm text-text-muted">
-        Google cannot be disconnected yet. Ask the card administrator for a private recovery link first, so you can still get back into your account.
+      {connected ? <p className="mt-3 text-sm text-text-muted">
+        Disconnecting only removes Google sign-in from this card. You can reconnect it at any time, and your other ways back into this account stay available.
       </p> : null}
       {message ? <p role="status" className="mt-3 text-sm text-text-secondary">{message}</p> : null}
     </div>;

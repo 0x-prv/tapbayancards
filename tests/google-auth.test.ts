@@ -6,6 +6,7 @@ import { createGoogleAuthorization, finishGoogleAuthorization, GoogleOAuthOperat
 import { existsSync, readFileSync } from "node:fs";
 import { sanitizeFetchException } from "@/lib/security/fetch-diagnostics.ts";
 import { POST as googleLinkPost, GET as googleStartGet } from "../src/app/api/auth/google/start/route.ts";
+import { DELETE as googleAccountDelete, GET as googleAccountGet } from "../src/app/api/owner/google-account/route.ts";
 import { NextRequest } from "next/server";
 
 class FakeStatement {
@@ -372,4 +373,97 @@ test("temporary production token-fetch endpoint and obsolete references are remo
   assert.equal(existsSync(new URL("../src/app/api/admin/diagnostics/google-token-fetch/route.ts", import.meta.url)), false);
   const documentation = readFileSync(new URL("./WORKER-OAUTH-FETCH-DIAGNOSTIC.md", import.meta.url), "utf8");
   assert.doesNotMatch(documentation, /api\/admin\/diagnostics\/google-token-fetch/);
+});
+
+// The link was reported as `connected` by the dashboard and `linked` by the
+// route, so the panel read undefined and said "Google is not connected" however
+// the row actually looked. Only the source was covered before, never the keys,
+// which is exactly the gap that let it ship.
+test("owner Google account endpoint returns the exact contract keys, for both a linked and a disconnected card", async () => {
+  const db = new FakeDatabase();
+  const contextKey = Symbol.for("__cloudflare-context__");
+  const priorContext = (globalThis as Record<PropertyKey, unknown>)[contextKey];
+  (globalThis as Record<PropertyKey, unknown>)[contextKey] = { env: { DB: asD1(db) } };
+  const CONTRACT = ["canDisconnect", "email", "linked", "linkedAt", "success"];
+  try {
+    // One fake row answers both the owner-session lookup and the account lookup,
+    // so it carries the columns of each.
+    db.firstValue = { session_id: "owner-session", card_id: "card-1", expires_at: "2099-01-01T00:00:00.000Z", linked_at: "2026-01-01T00:00:00.000Z", verified_email: "owner@example.com" };
+
+    const linked = await googleAccountGet(new NextRequest("https://cards.example/api/owner/google-account", { headers: { cookie: "tapbayan_owner_session=owner-token" } }));
+    assert.equal(linked.status, 200);
+    const linkedBody = await linked.json() as Record<string, unknown>;
+    assert.deepEqual(Object.keys(linkedBody).sort(), CONTRACT);
+    assert.equal(linkedBody.success, true);
+    assert.equal(linkedBody.linked, true);
+    assert.equal(linkedBody.email, "owner@example.com");
+    assert.equal(linkedBody.linkedAt, "2026-01-01T00:00:00.000Z");
+    assert.equal(linkedBody.canDisconnect, true);
+
+    // Disconnecting is state-changing, so it is refused without a same-origin
+    // Origin header and writes nothing when refused.
+    const missingOrigin = await googleAccountDelete(new NextRequest("https://cards.example/api/owner/google-account", { method: "DELETE", headers: { cookie: "tapbayan_owner_session=owner-token" } }));
+    assert.equal(missingOrigin.status, 403);
+    const crossOrigin = await googleAccountDelete(new NextRequest("https://cards.example/api/owner/google-account", { method: "DELETE", headers: { origin: "https://attacker.example", cookie: "tapbayan_owner_session=owner-token" } }));
+    assert.equal(crossOrigin.status, 403);
+    const crossSite = await googleAccountDelete(new NextRequest("https://cards.example/api/owner/google-account", { method: "DELETE", headers: { origin: "https://cards.example", "sec-fetch-site": "cross-site", cookie: "tapbayan_owner_session=owner-token" } }));
+    assert.equal(crossSite.status, 403);
+    const unauthenticated = await googleAccountDelete(new NextRequest("https://cards.example/api/owner/google-account", { method: "DELETE", headers: { origin: "https://cards.example" } }));
+    assert.equal(unauthenticated.status, 401);
+    assert.equal(db.runs.length, 0);
+
+    const disconnected = await googleAccountDelete(new NextRequest("https://cards.example/api/owner/google-account", { method: "DELETE", headers: { origin: "https://cards.example", cookie: "tapbayan_owner_session=owner-token" } }));
+    assert.equal(disconnected.status, 200);
+    const disconnectedBody = await disconnected.json() as Record<string, unknown>;
+    assert.deepEqual(Object.keys(disconnectedBody).sort(), CONTRACT);
+    assert.equal(disconnectedBody.linked, false);
+    assert.equal(disconnectedBody.email, null);
+    assert.equal(disconnectedBody.linkedAt, null);
+    assert.equal(disconnectedBody.canDisconnect, true);
+    // Bound to the authenticated card, never to a card id from the request.
+    assert.equal(db.runs.length, 1);
+    assert.match(db.runs[0].sql, /DELETE FROM google_owner_accounts WHERE card_id = \?1/);
+    assert.deepEqual(db.runs[0].values, ["card-1"]);
+  } finally {
+    if (priorContext === undefined) delete (globalThis as Record<PropertyKey, unknown>)[contextKey];
+    else (globalThis as Record<PropertyKey, unknown>)[contextKey] = priorContext;
+  }
+});
+
+test("the owner dashboard reads the Google account keys the route actually sends", () => {
+  const dashboard = readFileSync(new URL("../src/components/owner/owner-dashboard.tsx", import.meta.url), "utf8");
+  assert.match(dashboard, /setConnected\(Boolean\(body\.linked\)\)/);
+  assert.match(dashboard, /setCanDisconnect\(Boolean\(body\.canDisconnect\)\)/);
+  assert.match(dashboard, /setGoogleEmail\(body\.email/);
+  // `connected` is not a key this route has ever returned.
+  assert.doesNotMatch(dashboard, /body\.connected/);
+});
+
+test("a card already linked to another Google account is named as such instead of failing generically", () => {
+  const oauth = readFileSync(new URL("../src/lib/auth/google-oauth.ts", import.meta.url), "utf8");
+  const callback = readFileSync(new URL("../src/app/api/auth/google/callback/route.ts", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/components/owner/owner-dashboard.tsx", import.meta.url), "utf8");
+  // The upsert still refuses to overwrite another subject; the difference is
+  // that the owner is now told which of the two causes they hit.
+  assert.match(oauth, /WHERE google_owner_accounts\.google_sub = excluded\.google_sub/);
+  assert.match(oauth, /SELECT google_sub FROM google_owner_accounts WHERE card_id = \?1 AND google_sub <> \?2/);
+  assert.match(oauth, /card_linked_to_different_google_account/);
+  assert.match(oauth, /owner_session_invalid_or_google_subject_mismatch/);
+  assert.match(callback, /card_linked_to_different_google_account[\s\S]*already-linked/);
+  assert.match(dashboard, /already linked to a different Google account/);
+});
+
+test("the dead state-cookie Google layer and its uncreated tables are gone", () => {
+  const oauth = readFileSync(new URL("../src/lib/auth/google-oauth.ts", import.meta.url), "utf8");
+  // Judge the code, not the comment that records why the layer was removed.
+  const code = oauth.replace(/^[ \t]*\/\/.*$/gm, "");
+  // Neither table was ever created by a migration, so no statement may name one.
+  assert.doesNotMatch(code, /owner_google_accounts|google_oauth_states/);
+  for (const dead of ["startGoogleOAuth", "consumeOAuthState", "exchangeAndVerifyGoogleCode", "linkGoogleAccount", "recoverGoogleOwner", "getLinkedGoogleAccount", "getOAuthStateForCallback", "parseOAuthPurpose", "getOAuthFailureTarget", "assertLinkOwnerSession", "getGoogleConfig", "browserCookieAttributes"]) {
+    assert.doesNotMatch(code, new RegExp(`\\b${dead}\\b`), `${dead} should have been removed`);
+  }
+  // Imports belong at the top: a mid-file import block is what made this file
+  // read as two concatenated implementations.
+  const firstStatement = oauth.search(/^(?!import|\/\/|\s*$)/m);
+  assert.equal(oauth.slice(firstStatement).includes("\nimport "), false, "no import may appear after the first non-import statement");
 });
