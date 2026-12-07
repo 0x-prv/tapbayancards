@@ -1,0 +1,4 @@
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ADMIN_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+PROFILE_VIEWS_HASH_SECRET=replace-with-at-least-32-random-characters
+CONTACT_EXCHANGE_RATE_SECRET=replace-with-a-different-random-secret-of-at-least-32-characters

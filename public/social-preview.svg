@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Tapbayan Cards digital NFC business cards</title>
+  <desc id="desc">A Tapbayan Cards digital business card preview with a tap and connect message.</desc>
+  <rect width="1200" height="630" fill="#f7f8fc"/><circle cx="1030" cy="92" r="230" fill="#eeebff"/>
+  <rect x="74" y="74" width="1052" height="482" rx="36" fill="#30245f"/><rect x="74" y="74" width="1052" height="482" rx="36" fill="url(#wash)" opacity=".55"/>
+  <g fill="#fff"><rect x="138" y="140" width="64" height="64" rx="16" fill="#6654e8"/><path d="M153 158h34a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7h-34a7 7 0 0 1-7-7v-19a7 7 0 0 1 7-7Zm0 6a1 1 0 0 0-1 1v19a1 1 0 0 0 1 1h34a1 1 0 0 0 1-1v-19a1 1 0 0 0-1-1Z"/><text x="230" y="185" font-family="Avenir Next, Segoe UI, sans-serif" font-size="34" font-weight="800">Tapbayan Cards</text><text x="138" y="330" font-family="Avenir Next, Segoe UI, sans-serif" font-size="68" font-weight="800">TAP. CONNECT.</text><text x="142" y="392" fill="#d9d2ff" font-family="Avenir Next, Segoe UI, sans-serif" font-size="27" font-weight="600">Your identity, one tap away.</text><text x="142" y="482" fill="#d9d2ff" font-family="Avenir Next, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="3">DIGITAL NFC BUSINESS CARDS</text></g>
+  <defs><linearGradient id="wash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6654e8"/><stop offset="1" stop-color="#a294ff"/></linearGradient></defs>
+</svg>

@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tapbayan-cards",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tapbayan-cards-db",
+      "database_id": "90169777-d6c6-4c32-bb3b-bcc92483dcfe",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "tapbayan-cards-media"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://tapbayan-cards.tapbayan.workers.dev",
+    "ADMIN_ALLOWED_ORIGINS": "https://tapbayan-cards.tapbayan.workers.dev"
+  }
+}

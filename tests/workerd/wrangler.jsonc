@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "tapbayan-payment-qr-runtime-test",
+  "main": "./payment-qr-worker.ts",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "tapbayan-runtime-test", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "../../migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA_BUCKET", "bucket_name": "tapbayan-runtime-test" }]
+}

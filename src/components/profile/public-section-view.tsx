@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { ProfilePhoto } from "@/components/profile/profile-photo";
+import { ProfileSectionContent } from "@/components/profile/profile-section-content";
+import { ProfileSectionIconView } from "@/components/profile/profile-section-navigation";
+import { PublicProfileView } from "@/components/profile/public-profile-view";
+export function PublicSectionView({ profile, section, isOwner }: any) {
+    const backHref = `/card/${encodeURIComponent(profile.slug)}`;
+    return <PublicProfileView isOwner={isOwner} slug={profile.slug} title={profile.name} appearanceMode={profile.appearanceMode === "dark" ? "dark" : "light"}>
+      <div className="public-profile-content public-section-page-content">
+        <Link className="profile-back-link" href={backHref}>
+          <ArrowLeft aria-hidden="true" size={17} />
+          Back to Profile
+        </Link>
+        <div className="section-profile-reference">
+          <ProfilePhoto name={profile.name} imageUrl={profile.profileImageUrl} adjustment={profile.profileImageAdjustment} shape={profile.profilePhotoShape} softFade={profile.profilePhotoSoftFade} />
+          <div>
+            <p className="section-profile-reference-name">{profile.name}</p>
+            {profile.title.trim() ? <p className="section-profile-reference-title">{profile.title}</p> : null}
+          </div>
+        </div>
+        <header className="public-section-heading-row">
+          <ProfileSectionIconView icon={section.icon} size={21} />
+          <h1 className="public-section-heading">{section.label}</h1>
+        </header>
+        <ProfileSectionContent profile={profile} sectionId={section.id} vcardUrl="#" vcardFilename="contact.vcf" />
+        <footer className="public-profile-footer">
+          <Link href={backHref} aria-label={`${profile.name} Tapbayan Cards profile`}>
+            Powered by Tapbayan Cards
+          </Link>
+        </footer>
+      </div>
+    </PublicProfileView>;
+}

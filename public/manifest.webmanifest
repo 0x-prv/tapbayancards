@@ -1,0 +1,11 @@
+{
+  "name": "Tapbayan Cards",
+  "short_name": "Tapbayan",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#6654e8",
+  "icons": [
+    { "src": "/icons/app-icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
