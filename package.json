@@ -17,7 +17,7 @@
     "@opennextjs/cloudflare": "1.20.19",
     "clsx": "^2.1.1",
     "heic2any": "^0.0.4",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "jpeg-js": "^0.4.4",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.77.0",
