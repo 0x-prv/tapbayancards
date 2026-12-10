@@ -1,4 +1,3 @@
-import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import jpeg from "jpeg-js";
 
@@ -93,7 +92,7 @@ function applyOrientation(image: DecodedPaymentImage, orientation: number): Deco
   return { ...image, data, width, height };
 }
 
-export async function decodeImagePixels(bytes: Uint8Array, options: { requireQr?: boolean; minDimension?: number; maxBytes?: number } = {}): Promise<DecodedPaymentImage> {
+export async function decodeImagePixels(bytes: Uint8Array, options: { minDimension?: number; maxBytes?: number } = {}): Promise<DecodedPaymentImage> {
   const maxBytes = options.maxBytes ?? PAYMENT_QR_MAX_BYTES;
   const minDimension = options.minDimension ?? 100;
   if (!bytes.byteLength || bytes.byteLength > maxBytes) throw new Error("Keep each image under 2 MB.");
@@ -119,17 +118,19 @@ export async function decodeImagePixels(bytes: Uint8Array, options: { requireQr?
     }
     if (decoded.width !== dimensions.width || decoded.height !== dimensions.height || !dimensionsAreSafe(decoded.width, decoded.height, minDimension) || decoded.data.byteLength !== decoded.width * decoded.height * 4) throw new Error("Image dimensions do not match the image data.");
     const data = new Uint8ClampedArray(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength);
-    if (options.requireQr !== false) {
-      const code = jsQR(data, decoded.width, decoded.height, { inversionAttempts: "dontInvert" });
-      if (!code || !code.data) throw new Error("No readable QR code was found. Choose a clear QR image with good lighting and no blur.");
-    }
     return applyOrientation({ data, width: decoded.width, height: decoded.height, mimeType }, jpegSize ? jpegOrientation(bytes) : 1);
   } catch (error) {
-    if (error instanceof Error && /No readable QR|dimensions do not match/.test(error.message)) throw error;
+    if (error instanceof Error && /dimensions do not match/.test(error.message)) throw error;
     throw new Error("This image is damaged or could not be decoded. Choose another PNG or JPEG image.");
   }
 }
 
+/**
+ * Validate and decode an uploaded payment QR image for re-encoding. Security checks are the
+ * file signature, the 2 MB size limit, the 4 MP / 4096 px dimension limits and a full pixel
+ * decode. QR readability is deliberately NOT required: real GCash, Maya and bank screenshots
+ * often fail automated QR detection, and a failed detection must never block an owner's upload.
+ */
 export function decodePaymentQrImage(bytes: Uint8Array): Promise<DecodedPaymentImage> {
-  return decodeImagePixels(bytes, { requireQr: true, minDimension: 100, maxBytes: PAYMENT_QR_MAX_BYTES });
+  return decodeImagePixels(bytes, { minDimension: 100, maxBytes: PAYMENT_QR_MAX_BYTES });
 }

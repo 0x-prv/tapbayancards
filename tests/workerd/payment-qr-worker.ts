@@ -11,9 +11,9 @@ const paymentQrWorker = {
     try {
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (new URL(request.url).pathname === "/gallery") {
-        const decoded = await decodeImagePixels(bytes, { requireQr: false, minDimension: 1, maxBytes: 2 * 1024 * 1024 });
+        const decoded = await decodeImagePixels(bytes, { minDimension: 1, maxBytes: 2 * 1024 * 1024 });
         const normalized = encodeGalleryImage(decoded);
-        const verified = await decodeImagePixels(normalized.bytes, { requireQr: false, minDimension: 1 });
+        const verified = await decodeImagePixels(normalized.bytes, { minDimension: 1 });
         verified.data.fill(0); decoded.data.fill(0);
         return Response.json({ readable: true, width: normalized.width, height: normalized.height, outputBytes: normalized.bytes.byteLength, mimeType: normalized.mimeType });
       }

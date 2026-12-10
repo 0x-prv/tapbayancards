@@ -15,6 +15,8 @@ import { GET as mediaGet } from "../src/app/api/media/[...key]/route.ts";
 import { PUT as ownerProfilePut } from "../src/app/api/owner/profile/route.ts";
 import { NextRequest } from "next/server";
 import { prepareOwnerSession } from "../src/lib/auth/owner-session-token.ts";
+import jpegJs from "jpeg-js";
+import { PNG } from "pngjs";
 
 type SqlValue = string | number | null | Uint8Array;
 type SqliteDb = { exec(sql: string): void; prepare(sql: string): { run(...values: SqlValue[]): { changes: number }; get(...values: SqlValue[]): Record<string, unknown> | undefined; all(...values: SqlValue[]): Record<string, unknown>[] } };
@@ -235,6 +237,96 @@ test("public delivery is denied when master or method visibility is off", () => 
   assert.equal(isPaymentQrPubliclyEnabled({ ...enabled, enabled: false }, keyA), false);
   assert.equal(isPaymentQrPubliclyEnabled({ ...enabled, methods: [{ ...enabled.methods[0]!, enabled: false }] }, keyA), false);
   assert.equal(isPaymentQrPubliclyEnabled(enabled, keyB), false);
+});
+
+// A phone-sized screenshot that a QR decoder cannot read, like many real GCash/Maya/bank screenshots.
+function undecodableScreenshot(format: "png" | "jpeg", width = 390, height = 844): Uint8Array {
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const offset = (y * width + x) * 4;
+    data[offset] = (x * 5) & 255; data[offset + 1] = (y * 3) & 255; data[offset + 2] = 180; data[offset + 3] = 255;
+  }
+  if (format === "jpeg") return new Uint8Array(jpegJs.encode({ data, width, height }, 90).data);
+  const png = new PNG({ width, height }); png.data.set(data);
+  return new Uint8Array(PNG.sync.write(png));
+}
+
+test("PNG and JPEG screenshots without a decodable QR upload to R2, save to D1, persist on reload, and can be replaced and removed", async () => {
+  const { sqlite, database } = fixture();
+  const media = new Map<string, { bytes: ArrayBuffer; type: string }>();
+  const bucket = {
+    async put(key: string, bytes: ArrayBuffer, options: { httpMetadata: { contentType: string } }) { media.set(key, { bytes, type: options.httpMetadata.contentType }); },
+    async delete(key: string) { media.delete(key); },
+    async get(key: string) { const item = media.get(key); return item ? { arrayBuffer: async () => item.bytes, httpMetadata: { contentType: item.type } } : null; },
+  };
+  const contextKey = Symbol.for("__cloudflare-context__");
+  const priorContext = (globalThis as Record<PropertyKey, unknown>)[contextKey];
+  (globalThis as Record<PropertyKey, unknown>)[contextKey] = { env: { DB: database, MEDIA_BUCKET: bucket } };
+  const owner = await prepareOwnerSession("card-a");
+  sqlite.prepare("INSERT INTO owner_sessions (id,card_id,token_hash,expires_at) VALUES (?,?,?,?)").run(owner.session.sessionId, owner.session.cardId, owner.tokenHash, owner.session.expiresAt);
+  const cookie = `tapbayan_owner_session=${owner.token}`;
+  const upload = (bytes: Uint8Array, name: string, type: string, headers: Record<string, string> = { origin: "https://local.test", cookie }) => {
+    const form = new FormData();
+    form.set("kind", "payment-qr");
+    form.set("file", new File([bytes as Uint8Array<ArrayBuffer>], name, { type }));
+    return uploadPost(new NextRequest("https://local.test/api/upload", { method: "POST", headers, body: form }));
+  };
+  const save = async (receivePayments: unknown) => {
+    const before = await getProfileByCardId("card-a", database);
+    return ownerProfilePut(new NextRequest("https://local.test/api/owner/profile", { method: "PUT", headers: { origin: "https://local.test", cookie, "content-type": "application/json" }, body: JSON.stringify({ cardId: "card-a", expectedUpdatedAt: before!.updatedAt, profile: input(receivePayments), socialLinks: [] }) }));
+  };
+  try {
+    // Owner authorization is still required.
+    const anonymous = await upload(undecodableScreenshot("png"), "qr.png", "image/png", { origin: "https://local.test" });
+    assert.ok(anonymous.status === 401 || anonymous.status === 403, `anonymous upload must be rejected, got ${anonymous.status}`);
+    assert.equal(media.size, 0);
+    // Non-image content is still rejected by signature.
+    const notImage = await upload(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>"), "qr.png", "image/png");
+    assert.equal(notImage.status, 400);
+    assert.equal(media.size, 0);
+
+    // Upload: an Android-style PNG screenshot with no decodable QR is accepted and stored in R2.
+    const pngResponse = await upload(undecodableScreenshot("png"), "Screenshot_20261211.png", "image/png");
+    assert.equal(pngResponse.status, 200, JSON.stringify(await pngResponse.clone().json()));
+    const pngBody = await pngResponse.json() as { storageKey: string; imageUrl: string };
+    assert.equal(parseMediaKey(pngBody.storageKey)?.kind, "payment-qr");
+    assert.equal(pngBody.imageUrl, "/api/media/" + pngBody.storageKey);
+    assert.ok(media.has(pngBody.storageKey));
+    assert.ok(["image/png", "image/jpeg"].includes(media.get(pngBody.storageKey)!.type));
+
+    const firstSave = await save({ enabled: true, methods: [{ method: "gcash", storageKey: pngBody.storageKey, imageUrl: pngBody.imageUrl, enabled: true }] });
+    assert.equal(firstSave.status, 200, JSON.stringify(await firstSave.clone().json()));
+    // "Refresh": re-read the profile from D1.
+    let reloaded = await getProfileByCardId("card-a", database);
+    assert.equal(reloaded?.receivePayments?.enabled, true);
+    assert.deepEqual(reloaded?.receivePayments?.methods.map((method) => [method.method, method.storageKey, method.imageUrl]), [["gcash", pngBody.storageKey, pngBody.imageUrl]]);
+    assert.equal(sqlite.prepare("SELECT 1 AS found FROM staged_payment_media WHERE storage_key=?").get(pngBody.storageKey), undefined);
+
+    // Replace: an iPhone-style JPEG with no decodable QR replaces the saved PNG.
+    const jpegResponse = await upload(undecodableScreenshot("jpeg"), "IMG_0042.JPG", "image/jpeg");
+    assert.equal(jpegResponse.status, 200, JSON.stringify(await jpegResponse.clone().json()));
+    const jpegBody = await jpegResponse.json() as { storageKey: string; imageUrl: string };
+    assert.ok(media.has(jpegBody.storageKey));
+    const replaceSave = await save({ enabled: true, methods: [{ method: "gcash", storageKey: jpegBody.storageKey, imageUrl: jpegBody.imageUrl, enabled: true }] });
+    assert.equal(replaceSave.status, 200, JSON.stringify(await replaceSave.clone().json()));
+    reloaded = await getProfileByCardId("card-a", database);
+    assert.deepEqual(reloaded?.receivePayments?.methods.map((method) => method.storageKey), [jpegBody.storageKey]);
+
+    // Saving again without changes keeps the reference.
+    const unchangedSave = await save({ enabled: true, methods: [{ method: "gcash", storageKey: jpegBody.storageKey, imageUrl: jpegBody.imageUrl, enabled: true }] });
+    assert.equal(unchangedSave.status, 200, JSON.stringify(await unchangedSave.clone().json()));
+    assert.deepEqual((await getProfileByCardId("card-a", database))?.receivePayments?.methods.map((method) => method.storageKey), [jpegBody.storageKey]);
+
+    // Remove: saving with no methods clears the D1 reference and survives reload.
+    const removeSave = await save({ enabled: false, methods: [] });
+    assert.equal(removeSave.status, 200, JSON.stringify(await removeSave.clone().json()));
+    reloaded = await getProfileByCardId("card-a", database);
+    assert.equal(reloaded?.receivePayments?.methods.length ?? 0, 0);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM payment_methods").get()?.n, 0);
+  } finally {
+    if (priorContext === undefined) delete (globalThis as Record<PropertyKey, unknown>)[contextKey];
+    else (globalThis as Record<PropertyKey, unknown>)[contextKey] = priorContext;
+  }
 });
 
 test("owner save, public delivery, and staged media routes enforce payment QR visibility", () => {
