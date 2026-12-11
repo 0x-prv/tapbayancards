@@ -1,5 +1,5 @@
 export const PROFILE_SECTION_TYPES = [
-  "about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "gaming-ids", "custom",
+  "about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "gaming-ids", "reviews", "custom",
 ] as const;
 export type ProfileSectionType = (typeof PROFILE_SECTION_TYPES)[number];
 
@@ -29,6 +29,7 @@ export const PROFILE_SECTION_REGISTRY = [
   { id: "contact-me", type: "contact-me", title: "Contact Me", icon: "mail", contentModel: "profile.contact", existing: true, publicRenderable: true },
   { id: "gallery", type: "gallery", title: "Gallery", icon: "camera", contentModel: "gallery_albums/gallery_photos", existing: false, publicRenderable: true },
   { id: "gaming-ids", type: "gaming-ids", title: "Gaming IDs", icon: "gamepad", contentModel: "section_content.gamingIds", existing: false, publicRenderable: true },
+  { id: "reviews", type: "reviews", title: "Reviews", icon: "star", contentModel: "profile_reviews", existing: false, publicRenderable: true },
 ] as const satisfies ReadonlyArray<{ id: BuiltInProfileSectionType; type: BuiltInProfileSectionType; title: string; icon: ProfileSectionIcon; contentModel: string; existing: boolean; publicRenderable: boolean }>;
 
 export type ProfileSectionItem = {
@@ -73,8 +74,11 @@ export type ProfileSectionContent = {
   customSections: CustomSectionContent[];
 };
 
+/** Optional built-ins that start disabled: the owner turns them on. */
+export const DISABLED_BY_DEFAULT_SECTIONS: ReadonlySet<BuiltInProfileSectionType> = new Set<BuiltInProfileSectionType>(["gallery", "reviews"]);
+
 export function createDefaultSectionConfig(): ProfileSectionsConfig {
-  return { version: 1, sections: PROFILE_SECTION_REGISTRY.map(({ id, type, title, icon }, order) => ({ id, type, title, icon, enabled: type !== "gallery", order })) };
+  return { version: 1, sections: PROFILE_SECTION_REGISTRY.map(({ id, type, title, icon }, order) => ({ id, type, title, icon, enabled: !DISABLED_BY_DEFAULT_SECTIONS.has(type), order })) };
 }
 
 export function createEmptySectionContent(): ProfileSectionContent & { gamingIds: GamingIdEntry[] } {
@@ -82,7 +86,7 @@ export function createEmptySectionContent(): ProfileSectionContent & { gamingIds
 }
 
 /** Built-in sections added after profiles already saved a section configuration. */
-export const LATE_BUILT_IN_SECTIONS = ["gaming-ids"] as const satisfies ReadonlyArray<BuiltInProfileSectionType>;
+export const LATE_BUILT_IN_SECTIONS = ["gaming-ids", "reviews"] as const satisfies ReadonlyArray<BuiltInProfileSectionType>;
 
 /**
  * Configurations saved before a late built-in existed lack its entry. Append it
@@ -101,7 +105,7 @@ export function withLateBuiltInSections(value: unknown): unknown {
   }, -1) + 1;
   const additions = missing.map((type) => {
     const entry = PROFILE_SECTION_REGISTRY.find((item) => item.type === type)!;
-    return { id: entry.id, type: entry.type, title: entry.title, icon: entry.icon, enabled: true, order: nextOrder++ };
+    return { id: entry.id, type: entry.type, title: entry.title, icon: entry.icon, enabled: !DISABLED_BY_DEFAULT_SECTIONS.has(entry.type), order: nextOrder++ };
   });
   return { ...(value as object), sections: [...sections, ...additions] };
 }

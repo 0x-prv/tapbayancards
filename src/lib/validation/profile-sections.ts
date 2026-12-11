@@ -12,17 +12,17 @@ const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const sectionItem = z.object({
-  id: z.string().trim().min(3).max(80).regex(/^(about-me|projects|skills|experience|highlights|work-services|education|certifications|achievements|testimonials|resume-cv|products|gallery|business-hours|location|booking|contact-me|gaming-ids|custom-[A-Za-z0-9_-]+)$/),
+  id: z.string().trim().min(3).max(80).regex(/^(about-me|projects|skills|experience|highlights|work-services|education|certifications|achievements|testimonials|resume-cv|products|gallery|business-hours|location|booking|contact-me|gaming-ids|reviews|custom-[A-Za-z0-9_-]+)$/),
   type: z.enum(PROFILE_SECTION_TYPES),
   title,
   icon: z.enum(PROFILE_SECTION_ICONS),
   enabled: z.boolean(),
-  order: z.number().int().min(0).max(29),
+  order: z.number().int().min(0).max(30),
 }).strict();
 
 // Configurations saved before a late built-in section (such as Gaming IDs)
 // existed are completed before validation, so they still parse.
-export const profileSectionsConfigSchema = z.preprocess(withLateBuiltInSections, z.object({ version: z.literal(1), sections: z.array(sectionItem).min(16).max(30) }).strict().superRefine((config, context) => {
+export const profileSectionsConfigSchema = z.preprocess(withLateBuiltInSections, z.object({ version: z.literal(1), sections: z.array(sectionItem).min(16).max(31) }).strict().superRefine((config, context) => {
   const ids = new Set<string>(); const orders = new Set<number>(); const builtIns = new Set<string>(); let customCount = 0;
   config.sections.forEach((section, index) => {
     if (ids.has(section.id)) context.addIssue({ code: "custom", path: ["sections", index, "id"], message: "Section identifiers must be unique." });

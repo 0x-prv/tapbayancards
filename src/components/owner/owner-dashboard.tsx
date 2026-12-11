@@ -25,6 +25,7 @@ import { getProfileNavigationSections } from "@/lib/profile-sections";
 import { TapbayanLogo } from "@/components/brand/tapbayan-logo";
 import { normalizePaymentQr } from "@/lib/payment-qr-client";
 import { GalleryEditor } from "@/components/editor/gallery-editor";
+import { ReviewsModeration } from "@/components/owner/reviews-moderation";
 type NewPortfolioProjectDraft = { title: string; category: string; description: string; projectDate: string; externalUrl: string; featured: boolean };
 const EMPTY_NEW_PORTFOLIO_PROJECT: NewPortfolioProjectDraft = { title: "", category: "General", description: "", projectDate: "", externalUrl: "", featured: false };
 const sectionIcons = { profile: UserRound, appearance: Palette, content: FileText, "socials-contact": ContactRound, "privacy-security": ShieldCheck, "nfc-card": CreditCard, "help-support": CircleHelp };
@@ -806,7 +807,8 @@ const contentHelp = {
     products: "Show things you sell. Add a name; price, description, and shop link are optional.",
     "business-hours": "Add the days and times people can visit or call. Choose “Closed” for days you are not open.",
     location: "Add an address, a map link, or both. At least one is needed to show this section.",
-    "gaming-ids": "Add the games you play so people can find you. The game name and your UID or player ID are needed; visitors can copy your UID with one tap."
+    "gaming-ids": "Add the games you play so people can find you. The game name and your UID or player ID are needed; visitors can copy your UID with one tap.",
+    reviews: "Visitors can rate you and leave feedback. Reviews appear only after you approve them, and up to 5 approved reviews are shown. Approve, reject, and delete take effect right away."
 };
 function ContentSection({ id, props }: any) {
     const help = id === "contact-me" ? "" : contentHelp[id as keyof typeof contentHelp] ?? (id.startsWith("custom-") ? "Write a short note for this section. You can also add links below." : "Add the details you want people to see on your card. You can change them later.");
@@ -846,6 +848,8 @@ function renderContentEditor(id: any, props: any) {
               onAdjustImage={props.updatePortfolioImageAdjustment}
               onMoveProject={props.movePortfolioProject}
             />;
+        case "reviews":
+            return <ReviewsModeration sectionEnabled={draft.sectionsConfig.sections.some((section: { id: string; enabled: boolean }) => section.id === "reviews" && section.enabled)} />;
         case "gallery":
             return <GalleryEditor albums={draft.gallery} onChange={(gallery: any) => props.updateDraft("gallery", gallery)} onUploadingChange={props.onGalleryUploadingChange} onFailedUploadsChange={props.onGalleryFailedUploadsChange} />;
         case "skills":

@@ -104,15 +104,16 @@ test("legacy content and section settings saved before Gaming IDs still parse", 
   delete legacyContent.gamingIds;
   assert.equal(profileSectionContentSchema.safeParse(legacyContent).success, true);
 
-  const legacySections = createDefaultSectionConfig().sections.filter((section) => section.id !== "gaming-ids").map((section) => ({ ...section }));
+  const legacySections = createDefaultSectionConfig().sections.filter((section) => section.id !== "gaming-ids" && section.id !== "reviews").map((section) => ({ ...section }));
   legacySections.find((section) => section.id === "skills")!.enabled = false;
   const customs = Array.from({ length: 12 }, (_, index) => ({ id: `custom-legacy${index}x`, type: "custom" as const, title: "Notes", icon: "star" as const, enabled: true, order: legacySections.length + index }));
   const parsed = profileSectionsConfigSchema.parse({ version: 1, sections: [...legacySections, ...customs] });
-  assert.equal(parsed.sections.length, 30);
-  const appended = parsed.sections.at(-1)!;
+  assert.equal(parsed.sections.length, 31);
+  const appended = parsed.sections.at(-2)!;
   assert.deepEqual(appended, { id: "gaming-ids", type: "gaming-ids", title: "Gaming IDs", icon: "gamepad", enabled: true, order: 29 });
+  assert.deepEqual(parsed.sections.at(-1), { id: "reviews", type: "reviews", title: "Reviews", icon: "star", enabled: false, order: 30 });
   assert.equal(parsed.sections.find((section) => section.id === "skills")?.enabled, false, "saved preferences are untouched");
-  assert.deepEqual(parsed.sections.slice(0, -1).map((section) => section.order), [...legacySections, ...customs].map((section) => section.order));
+  assert.deepEqual(parsed.sections.slice(0, -2).map((section) => section.order), [...legacySections, ...customs].map((section) => section.order));
 });
 
 test("saving and retrieving gaming IDs, then editing and deleting entries", async () => {
@@ -167,7 +168,7 @@ test("gaming IDs are preserved when other profile data and sections are saved or
 });
 
 test("rows saved before Gaming IDs read with an empty list and an appended section", async () => {
-  const legacySections = createDefaultSectionConfig().sections.filter((section) => section.id !== "gaming-ids").map((section) => section.id === "projects" ? { ...section, title: "Selected Work" } : section);
+  const legacySections = createDefaultSectionConfig().sections.filter((section) => section.id !== "gaming-ids" && section.id !== "reviews").map((section) => section.id === "projects" ? { ...section, title: "Selected Work" } : section);
   const legacyContent: Record<string, unknown> = { ...createEmptySectionContent(), products: [{ id: "product-one", name: "Coaching", description: "" }] };
   delete legacyContent.gamingIds;
   const { database } = makeDatabase({ sectionsConfigJson: JSON.stringify({ version: 1, sections: legacySections }), sectionContentJson: JSON.stringify(legacyContent) });

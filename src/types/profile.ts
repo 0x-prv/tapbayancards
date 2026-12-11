@@ -5,6 +5,7 @@ import type { ProfessionCoverSettings } from "./profession-cover.ts";
 import type { ProfileSectionsConfig, ProfileSectionContent } from "./profile-sections.ts";
 import type { GalleryPreviewPhoto } from "./gallery.ts";
 import type { ProfileIdentity } from "./profile-identity.ts";
+import type { PublicReviewsData } from "./reviews.ts";
 
 // ---------- Enumerations ----------
 
@@ -230,6 +231,8 @@ export interface PublicProfile {
   socials?: PublicSocialLink[];
   portfolio?: PublicPortfolioProject[];
   galleryPreview?: GalleryPreviewPhoto[];
+  /** Approved reviews only; loaded when the Reviews section is enabled. */
+  reviews?: PublicReviewsData;
   createdAt?: string;
   updatedAt?: string;
 }

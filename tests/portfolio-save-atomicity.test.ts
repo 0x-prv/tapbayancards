@@ -312,7 +312,7 @@ test("all built-in and custom content sections round-trip through the migration-
   assert.equal(saved.socialLinks.length, 12);
 
   const publicView = serializeLivePublicProfile({ profile: persisted, socialLinks: saved.socialLinks, portfolio: saved.portfolio });
-  assert.deepEqual(publicView.profile.sectionsConfig?.sections.map((section) => section.id), sectionsConfig.sections.filter((section) => section.id !== "gallery").map((section) => section.id));
+  assert.deepEqual(publicView.profile.sectionsConfig?.sections.map((section) => section.id), sectionsConfig.sections.filter((section) => section.id !== "gallery" && section.id !== "reviews").map((section) => section.id));
   assert.deepEqual(publicView.profile.sectionContent, sectionContent);
   assert.equal(publicView.profile.bio, "An owner introduction.");
   assert.equal(publicView.portfolio[0].externalUrl, "https://example.com/project");

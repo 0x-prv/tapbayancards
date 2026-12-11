@@ -43,6 +43,9 @@ export function hasProfileSectionContent(profile: PublicProfile, type: ProfileSe
     case "location": return Boolean(content.location?.address.trim() || safeHttpUrl(content.location?.mapUrl));
     case "booking": return isValidPublicCta(profile.cta);
     case "gaming-ids": return hasGamingIds(content.gamingIds);
+    // Enabled is enough: the section carries the visitor review form even
+    // before any review is approved.
+    case "reviews": return true;
     case "contact-me": return getContactActionDestinations(profile, "#").some((action) => action.kind !== "save");
     case "custom": {
       const custom = content.customSections.find((entry) => entry.id === id);
@@ -88,6 +91,7 @@ export function filterPublicProfileSections(profile: PublicProfile, availability
     certifications: visible.has("certifications") ? profile.certifications : [],
     resume: visible.has("resume-cv") && profile.resume?.isPublic ? profile.resume : undefined,
     cta: visible.has("booking") ? profile.cta : undefined,
+    reviews: visible.has("reviews") ? profile.reviews : undefined,
     sectionContent: {
       version: 1,
       experience: visible.has("experience") ? content.experience : [],

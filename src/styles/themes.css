@@ -912,6 +912,40 @@ a.profile-section-navigation-link:hover { color: var(--brand-primary-hover); }
 .profile-gaming-copy-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 104px; min-height: 44px; padding: 0 14px; border: 1px solid var(--profile-border); border-radius: 999px; background: var(--profile-control); color: var(--profile-accent); font-size: 13px; font-weight: 680; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .profile-gaming-copy-button.is-copied { color: var(--profile-text); }
 .profile-gaming-copy-button:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 2px; }
+/* Reviews: summary, approved list, and visitor form. */
+.profile-reviews { display: grid; gap: 14px; }
+.profile-review-summary { display: flex; align-items: center; gap: 12px; color: var(--profile-copy); font-size: 13px; }
+.profile-review-average { color: var(--profile-text); font-size: 30px; font-weight: 720; line-height: 1; font-variant-numeric: tabular-nums; }
+.profile-review-stars { display: inline-flex; gap: 2px; color: var(--profile-border); }
+.profile-review-stars .is-filled { color: var(--profile-accent); fill: currentColor; }
+.profile-review-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.profile-review-item { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--profile-border); color: var(--profile-copy); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.profile-review-item:first-child { padding-top: 0; border-top: 0; }
+.profile-review-item-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.profile-review-item h3 { color: var(--profile-text); font-size: 14px; font-weight: 690; white-space: normal; }
+.profile-review-form { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--profile-border); }
+.profile-review-form h3 { color: var(--profile-text); font-size: 15px; font-weight: 700; }
+.profile-review-rating { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; }
+.profile-review-rating legend { margin-bottom: 4px; color: var(--profile-text); font-size: 13px; font-weight: 680; }
+.profile-review-rating label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--profile-border); cursor: pointer; }
+.profile-review-rating label.is-selected { color: var(--profile-accent); }
+.profile-review-rating label.is-selected svg { fill: currentColor; }
+.profile-review-rating input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.profile-review-rating label:has(input:focus-visible) { outline: 2px solid var(--profile-accent); outline-offset: 1px; border-radius: 8px; }
+.profile-review-note { color: var(--profile-copy); font-size: 12px; }
+.profile-review-error { color: var(--danger); font-size: 13px; }
+.profile-review-result { display: flex; align-items: center; gap: 8px; color: var(--profile-text); font-size: 14px; }
+.profile-review-form .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.owner-review-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.owner-review-item { border-top: 1px solid var(--manage-border, var(--border)); }
+.owner-review-item:first-child { border-top: 0; }
+.owner-review-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.owner-review-rating { display: inline-flex; gap: 2px; color: var(--manage-border, var(--border)); }
+.owner-review-rating .is-filled { color: var(--brand-primary); fill: currentColor; }
+.owner-review-feedback { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
+.owner-review-meta { color: var(--manage-copy, var(--text-secondary)); font-size: 13px; }
+.owner-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.owner-review-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 .profile-gallery-preview { display: flex; align-items: stretch; gap: 10px; width: 100%; margin-inline: 0; padding: 2px 2px 8px; border-radius: 11px; touch-action: pan-x pan-y; }
 .profile-gallery-preview-item { display: flex; flex-direction: column; flex: 0 0 min(76%, 320px); min-width: 0; border-radius: 11px; background: var(--profile-control); scroll-snap-align: start; overflow: hidden; }
 .profile-gallery-preview-item img { width: 100%; height: auto; max-height: min(62svh, 480px); object-fit: contain; display: block; aspect-ratio: 4/3; }

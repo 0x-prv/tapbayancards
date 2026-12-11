@@ -8,6 +8,7 @@ import { isSocialPlatform } from "@/types/social";
 import { PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 import { isProfileSectionEnabled } from "@/lib/profile-sections";
 import { listPublicGalleryPreview } from "@/lib/db/gallery";
+import { listPublicReviews } from "@/lib/db/reviews";
 
 export async function loadPublicProfilePage(slug: string, options: { includeProjects?: boolean; includeSocials?: boolean; checkProjects?: boolean; includeGallery?: boolean } = {}): Promise<{ profile: PublicProfile; cardId?: string; projectsAvailable: boolean; galleryAvailable: boolean; contactExchangeEnabled: boolean } | null> {
   if (slug === "demo") return { profile: demoProfile, projectsAvailable: (demoProfile.portfolio ?? []).length > 0, galleryAvailable: false, contactExchangeEnabled: false };
@@ -20,11 +21,14 @@ export async function loadPublicProfilePage(slug: string, options: { includeProj
   const shouldLoadProjects = projectsSectionEnabled && (options.includeProjects === true || (options.includeProjects !== false && options.checkProjects !== false));
   const gallerySectionEnabled = isProfileSectionEnabled(profile, "gallery");
   const shouldLoadGallery = gallerySectionEnabled && (options.includeGallery === true);
-  const [socialRows, portfolioRows, projectExists, galleryPreview] = await Promise.all([
+  const reviewsSectionEnabled = isProfileSectionEnabled(profile, "reviews");
+  const [socialRows, portfolioRows, projectExists, galleryPreview, reviews] = await Promise.all([
     options.includeSocials === false ? Promise.resolve([]) : listSocialLinks(profile.id),
     shouldLoadProjects ? listPortfolioProjects(profile.id) : Promise.resolve([]),
     shouldLoadProjects ? Promise.resolve(null) : !projectsSectionEnabled || options.checkProjects === false ? Promise.resolve(false) : hasPortfolioProjects(profile.id),
     shouldLoadGallery ? listPublicGalleryPreview(card.id, 100) : Promise.resolve([]),
+    // Reviews are optional: a failed read hides them rather than the profile.
+    reviewsSectionEnabled ? listPublicReviews(card.id).catch(() => ({ reviews: [], acceptingSubmissions: false })) : Promise.resolve(undefined),
   ]);
   const projectsAvailable = shouldLoadProjects ? portfolioRows.some((project) => project.title.trim()) : Boolean(projectExists);
   const portfolio = portfolioRows.map((project) => ({
@@ -87,6 +91,7 @@ export async function loadPublicProfilePage(slug: string, options: { includeProj
       socials: socialRows.flatMap((item) => isSocialPlatform(item.platform) ? [{ platform: item.platform, url: item.url, enabled: item.enabled }] : []),
       portfolio,
       galleryPreview,
+      reviews,
       cta: profile.ctaLabel && profile.ctaUrl ? { label: profile.ctaLabel, url: profile.ctaUrl } : undefined,
     },
   };

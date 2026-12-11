@@ -10,6 +10,7 @@ import { ProfileSectionHeading } from "@/components/profile/profile-section-navi
 import { SwipeRail } from "@/components/profile/swipe-rail";
 import { SectionReveal } from "@/components/profile/section-reveal";
 import { GamingIdsList } from "@/components/profile/gaming-ids";
+import { ProfileReviews } from "@/components/profile/profile-reviews";
 import type { GamingIdEntry } from "@/types/profile-sections";
 import { getProfileNavigationSections, publicGamingIds } from "@/lib/profile-sections";
 import { ChevronRight, Package } from "lucide-react";
@@ -195,6 +196,10 @@ function RenderSection({ section, profile, vcardUrl, vcardFilename }: any) {
                   <GamingIdsList entries={entries} />
                 </DataSection>;
             }
+        case "reviews":
+            return <DataSection section={section} key={section.id}>
+                  <ProfileReviews data={profile.reviews} slug={profile.slug} ownerName={profile.name} />
+                </DataSection>;
         case "custom":
             {
                 const custom = content?.customSections.find((item: any) => item.id === section.id);
