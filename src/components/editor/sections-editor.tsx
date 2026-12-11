@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { nanoid } from "nanoid";
-import { ArrowDown, ArrowUp, Trash2, Plus, Check } from "lucide-react";
+import { GripVertical, Trash2, Plus, Check } from "lucide-react";
 import { ReorderButtons } from "@/components/editor/reorder-buttons";
 import { GAMING_ID_LIMIT, moveSectionEntry, PROFILE_SECTION_ICONS, SUGGESTED_GAMES, WEEK_DAYS, type GamingIdEntry } from "@/types/profile-sections";
 import { hasProfileSectionContent } from "@/lib/profile-sections";
@@ -154,17 +154,99 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
     function updateSection(id: any, updates: any) {
         onConfigChange({ ...config, sections: config.sections.map((section: any) => section.id === id ? { ...section, ...updates } : section) });
     }
-    function moveSection(index: any, direction: any) {
-        const target = index + direction;
-        if (target < 0 || target >= ordered.length) return;
-        const next = [
-            ...ordered
-        ];
-        [next[index], next[target]] = [
-            next[target],
-            next[index]
-        ];
-        onConfigChange({ version: 1, sections: next.map((section, order) => ({ ...section, order })) });
+    const visibleSections = showAllSections ? ordered : [
+        ...ordered.slice(0, 6),
+        ...editingSectionId && ordered.findIndex((section) => section.id === editingSectionId) >= 6 ? [
+            ordered.find((section) => section.id === editingSectionId)
+        ] : []
+    ];
+    const rowRefs = useRef(new Map<string, HTMLLIElement>());
+    const dragRef = useRef<{ id: string; pointerId: number; lastY: number } | null>(null);
+    const [draggingId, setDraggingId] = useState<string | null>(null);
+    const latest = useRef({ ordered, visibleSections, config, onConfigChange });
+    useEffect(() => {
+        latest.current = { ordered, visibleSections, config, onConfigChange };
+    });
+    /* Moves a section within the rows currently shown, keeping hidden (collapsed) rows in their slots. */
+    function moveVisibleSection(id: string, direction: number) {
+        const { ordered: all, visibleSections: shown, onConfigChange: change } = latest.current;
+        const visible = shown.filter(Boolean);
+        const from = visible.findIndex((section) => section.id === id);
+        const to = from + direction;
+        if (from < 0 || to < 0 || to >= visible.length) return false;
+        const nextVisible = [...visible];
+        [nextVisible[from], nextVisible[to]] = [nextVisible[to], nextVisible[from]];
+        const visibleIds = new Set(visible.map((section) => section.id));
+        let cursor = 0;
+        const next = all.map((section) => visibleIds.has(section.id) ? nextVisible[cursor++] : section);
+        change({ version: 1, sections: next.map((section, order) => ({ ...section, order })) });
+        return true;
+    }
+    useEffect(() => {
+        if (!draggingId) return;
+        let frame = 0;
+        function reorderToPointer(clientY: number) {
+            const drag = dragRef.current;
+            if (!drag) return;
+            const visible = latest.current.visibleSections.filter(Boolean);
+            const index = visible.findIndex((section) => section.id === drag.id);
+            const previous = visible[index - 1] && rowRefs.current.get(visible[index - 1].id)?.getBoundingClientRect();
+            const next = visible[index + 1] && rowRefs.current.get(visible[index + 1].id)?.getBoundingClientRect();
+            if (previous && clientY < previous.top + previous.height / 2) moveVisibleSection(drag.id, -1);
+            else if (next && clientY > next.top + next.height / 2) moveVisibleSection(drag.id, 1);
+        }
+        function autoScroll() {
+            const drag = dragRef.current;
+            if (!drag) return;
+            const edge = 72;
+            const y = drag.lastY;
+            const delta = y < edge ? -Math.ceil((edge - y) / 6) : y > window.innerHeight - edge ? Math.ceil((y - (window.innerHeight - edge)) / 6) : 0;
+            if (delta) {
+                window.scrollBy(0, delta);
+                reorderToPointer(y);
+            }
+            frame = window.requestAnimationFrame(autoScroll);
+        }
+        function onMove(event: PointerEvent) {
+            const drag = dragRef.current;
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            event.preventDefault();
+            drag.lastY = event.clientY;
+            reorderToPointer(event.clientY);
+        }
+        function onEnd(event: PointerEvent) {
+            if (dragRef.current && event.pointerId !== dragRef.current.pointerId) return;
+            dragRef.current = null;
+            setDraggingId(null);
+        }
+        function blockTouchScroll(event: TouchEvent) {
+            if (dragRef.current) event.preventDefault();
+        }
+        window.addEventListener("pointermove", onMove, { passive: false });
+        window.addEventListener("pointerup", onEnd);
+        window.addEventListener("pointercancel", onEnd);
+        window.addEventListener("touchmove", blockTouchScroll, { passive: false });
+        frame = window.requestAnimationFrame(autoScroll);
+        return () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onEnd);
+            window.removeEventListener("pointercancel", onEnd);
+            window.removeEventListener("touchmove", blockTouchScroll);
+            window.cancelAnimationFrame(frame);
+        };
+    }, [draggingId]);
+    function startDrag(event: ReactPointerEvent<HTMLButtonElement>, id: string) {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        dragRef.current = { id, pointerId: event.pointerId, lastY: event.clientY };
+        setDraggingId(id);
+    }
+    function handleKeyboardMove(event: ReactKeyboardEvent<HTMLButtonElement>, id: string) {
+        const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+        if (!direction) return;
+        event.preventDefault();
+        const target = event.currentTarget;
+        if (moveVisibleSection(id, direction)) window.requestAnimationFrame(() => target.focus());
     }
     function addCustomSection() {
         if (config.sections.filter((section: any) => section.type === "custom").length >= 12) return;
@@ -190,25 +272,16 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
             {" visible"}
           </span>
         </div>
-        <ol className="section-config-list">
-          {(showAllSections ? ordered : [
-                            ...ordered.slice(0, 6),
-                            ...editingSectionId && ordered.findIndex((section) => section.id === editingSectionId) >= 6 ? [
-                                ordered.find((section) => section.id === editingSectionId)
-                            ] : []
-                        ]).map((section) => {
-                            const index = ordered.findIndex((item) => item.id === section.id);
+        <ol className={`section-config-list${draggingId ? " is-sorting" : ""}`}>
+          {visibleSections.map((section) => {
                             const hasContent = draft ? hasProfileSectionContent(draft, section.type, section.id, { gallery: Boolean(draft.gallery.some((album: any) => album.photos.length)) }) : false;
                             const status = !hasContent ? "No content yet" : section.enabled ? "Visible to visitors" : "Hidden";
                             const isEditing = editingSectionId === section.id;
-                            return <li className={`section-config-row${section.enabled ? " is-enabled" : " is-disabled"}`} key={section.id}>
+                            return <li className={`section-config-row${section.enabled ? " is-enabled" : " is-disabled"}${draggingId === section.id ? " is-dragging" : ""}`} key={section.id} ref={(node) => { if (node) rowRefs.current.set(section.id, node); else rowRefs.current.delete(section.id); }}>
             <div className="section-config-main">
               <div className="section-reorder-controls">
-                <button type="button" className="section-reorder-button" aria-label={`Move ${section.title} up`} disabled={index === 0} onClick={() => moveSection(index, -1)}>
-                  <ArrowUp aria-hidden="true" size={16} />
-                </button>
-                <button type="button" className="section-reorder-button" aria-label={`Move ${section.title} down`} disabled={index === ordered.length - 1} onClick={() => moveSection(index, 1)}>
-                  <ArrowDown aria-hidden="true" size={16} />
+                <button type="button" className="section-drag-handle" aria-label={`Reorder ${section.title}. Drag, or use the up and down arrow keys.`} aria-pressed={draggingId === section.id} onPointerDown={(event) => startDrag(event, section.id)} onKeyDown={(event) => handleKeyboardMove(event, section.id)} onContextMenu={(event) => event.preventDefault()}>
+                  <GripVertical aria-hidden="true" size={18} />
                 </button>
               </div>
               <span className="section-config-icon">

@@ -29,8 +29,9 @@ test("content management opens the selected editor directly and supports built-i
   assert.match(sectionsEditor, /section-config-icon/);
   assert.match(sectionsEditor, /section-reorder-controls[\s\S]*?section-config-icon[\s\S]*?section-config-copy[\s\S]*?section-visibility-toggle[\s\S]*?section-edit-button/);
   assert.match(sectionsEditor, /ordered\.slice\(0, 6\)/);
-  assert.match(sectionsEditor, /disabled=\{index === 0\}/);
-  assert.match(sectionsEditor, /disabled=\{index === ordered\.length - 1\}/);
+  assert.match(sectionsEditor, /className="section-drag-handle"[\s\S]*?onPointerDown=\{\(event\) => startDrag\(event, section\.id\)\}[\s\S]*?<GripVertical/);
+  assert.match(sectionsEditor, /onKeyDown=\{\(event\) => handleKeyboardMove\(event, section\.id\)\}/);
+  assert.doesNotMatch(sectionsEditor, /aria-label=\{`Move \$\{section\.title\} (up|down)`\}/);
   assert.match(sectionsEditor, /updateSection\(section\.id, \{ enabled: event\.target\.checked \}\)/);
   assert.match(sectionsEditor, /Visible to visitors/);
   assert.match(sectionsEditor, /No content yet/);
