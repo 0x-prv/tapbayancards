@@ -1,5 +1,5 @@
 "use client";
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CircleCheck, Copy, Link2, LoaderCircle, Share2, Send, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CircleCheck, Link2, LoaderCircle, PenLine, Share2, Send, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getPublicThemeOptions } from "@/lib/themes";
 import { normalizeSocialUrl, SOCIAL_PLATFORMS, SOCIAL_PLATFORM_META } from "@/types/social";
@@ -490,42 +490,45 @@ function ActivationComplete({ slug, warning }: any) {
             setShareMessage("Sharing was cancelled. You can copy the public card link from the editor.");
         }
     }
-    return <section className="mx-auto max-w-2xl pb-10 motion-fade-up" aria-labelledby="activation-complete-heading">
-      <div className="profile-card-surface overflow-hidden border-brand/30 bg-brand-soft p-6 sm:p-8">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full border border-gold bg-gold text-brand">
-          <CircleCheck aria-hidden="true" size={27} />
+    return <section className="mx-auto max-w-2xl pb-10 text-left motion-fade-up" aria-labelledby="activation-complete-heading">
+      <div className="surface-card p-5 sm:p-8">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-success-surface text-success">
+          <CircleCheck aria-hidden="true" size={24} />
         </div>
         <h2 id="activation-complete-heading" className="page-title mt-5">Your card is ready to share.</h2>
         <p className="body-text mt-4 max-w-[52ch] text-text-secondary">
           Your secure owner session is active on this device. View the public card or finish refining your profile whenever you are ready.
         </p>
-        <div className="mt-5 rounded-tap-md border border-border bg-surface p-4">
-          <h3 className="font-semibold text-text-primary">Protect access to your card</h3>
-          <p className="mt-1 text-sm leading-6 text-text-secondary">
-            Connect a verified Google account so you can recover this card later. This is optional; visitors never need to sign in.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <GoogleLinkButton label="Continue with Google" className="btn btn-secondary min-h-11" />
-            <a href={publicPath} className="btn btn-quiet min-h-11">Skip for now</a>
+        <div className="surface-inset mt-6 flex items-start gap-3 p-4">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 shrink-0 text-brand" size={20} />
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-text-primary">Protect access to your card</h3>
+            <p className="mt-1 text-sm leading-6 text-text-secondary">
+              Connect a verified Google account so you can recover this card later. This is optional; visitors never need to sign in.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <GoogleLinkButton label="Continue with Google" className="btn btn-secondary min-h-11" />
+              <a href={publicPath} className="btn btn-quiet min-h-11">Skip for now</a>
+            </div>
           </div>
         </div>
         {warning ? <div role="status" className="status-message status-message-warning mt-5">
           <AlertCircle aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
           <p>{warning}</p>
         </div> : null}
-        <div className="mt-7 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <a href={publicPath} target="_blank" rel="noopener noreferrer" className="btn btn-primary min-h-12">
             <ArrowRight aria-hidden="true" size={17} /> View My Card
           </a>
-          <a href="/my-card" className="btn btn-secondary min-h-12">
-            <ShieldCheck aria-hidden="true" size={17} /> Edit My Profile
+          <a href="/my-card" className="btn btn-outline min-h-12">
+            <PenLine aria-hidden="true" size={17} /> Edit My Profile
           </a>
           <button type="button" onClick={() => void shareCard()} className="btn btn-outline min-h-12">
             <Share2 aria-hidden="true" size={17} /> Share My Card
           </button>
         </div>
-        <div className="mt-5 flex items-center gap-2 border-t border-brand/20 pt-4 text-sm text-text-secondary">
-          <Copy aria-hidden="true" size={15} />
+        <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-sm text-text-secondary">
+          <Link2 aria-hidden="true" className="shrink-0 text-text-muted" size={15} />
           <span className="break-all">{publicPath}</span>
         </div>
         {shareMessage ? <p role="status" className="mt-3 text-sm font-semibold text-success">{shareMessage}</p> : null}
