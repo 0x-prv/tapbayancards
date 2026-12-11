@@ -46,7 +46,9 @@ export function buildPublicUrl(origin: URL, slug: string): string {
 }
 
 export function buildOwnerRecoveryUrl(origin: URL, token: string): string {
-  return new URL(`/edit/${encodeURIComponent(token)}`, origin).toString();
+  const url = new URL("/recover", origin);
+  url.searchParams.set("token", token);
+  return url.toString();
 }
 
 export function getNfcUrlSizeBytes(url: string): number {

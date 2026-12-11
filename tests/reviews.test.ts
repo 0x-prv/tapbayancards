@@ -96,8 +96,10 @@ test("submissions are pending, idempotent, de-duplicated, and limited per networ
     assert.equal(owner.pendingCount, 2);
     assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS total FROM profile_reviews").get()?.total), 2);
 
-    // Network-wide rate limit across cards within one window.
-    const now = new Date("2026-12-11T10:00:00.000Z");
+    // Network-wide rate limit across cards within one window. Expired windows are
+    // pruned against the database clock, so the window must still be open in real
+    // time: use one an hour ahead instead of a fixed date that eventually passes.
+    const now = new Date(Date.now() + 60 * 60 * 1000);
     const network = "192.0.2.50";
     assert.equal(await submitReview(review({ cardId: "card-b", networkAddress: network, now }), database), "created");
     assert.equal(await submitReview(review({ cardId: "card-b", networkAddress: network, now }), database), "created");

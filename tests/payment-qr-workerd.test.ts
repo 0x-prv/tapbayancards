@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 test("payment QR decoder reads PNG and JPEG in workerd", { timeout: 90_000 }, async () => {
+  // Each workerd test needs its own port and inspector port: test files run in parallel.
   const port = 8797;
+  const inspectorPort = 9237;
   const persistDir = ".wrangler/state/payment-qr-runtime-test-v7";
   execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "tapbayan-runtime-test", "--local", "--persist-to", persistDir, "--config", "tests/workerd/wrangler.jsonc"], { stdio: "ignore" });
-  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port)], { stdio: "ignore" });
+  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspectorPort)], { stdio: "ignore" });
   const endpoint = `http://127.0.0.1:${port}/`;
   try {
     let ready = false;

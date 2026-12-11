@@ -20,6 +20,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
         continue-on-error: true
+      # tests/open-next-scheduled-workerd.test.ts runs worker.mjs, which imports .open-next/worker.js.
+      - run: npx opennextjs-cloudflare build
       - run: npm test
 
   deploy:

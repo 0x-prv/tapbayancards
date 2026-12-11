@@ -301,7 +301,7 @@ export async function finishGoogleAuthorization(
   try {
     await db.prepare("UPDATE google_owner_accounts SET verified_email = ?1 WHERE google_sub = ?2 AND email_verified = 1").bind(email, sub).run();
     accounts = await db
-      .prepare("SELECT c.id AS card_id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.email_verified = 1 AND c.status = 'active' AND oc.claimed_at IS NOT NULL ORDER BY g.linked_at ASC")
+      .prepare("SELECT c.id AS card_id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.email_verified = 1 AND c.status = 'active' AND c.public_slug IS NOT NULL AND oc.claimed_at IS NOT NULL ORDER BY g.linked_at ASC")
       .bind(sub)
       .all();
   } catch (error) {
@@ -329,7 +329,7 @@ export async function listGoogleRecoveryCards(token: string, database?: any): Pr
     .first<{ google_sub: string }>();
   if (!sub) return null;
   const rows = await db
-    .prepare("SELECT c.id AS card_id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.email_verified = 1 AND c.status = 'active' AND oc.claimed_at IS NOT NULL ORDER BY g.linked_at ASC")
+    .prepare("SELECT c.id AS card_id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.email_verified = 1 AND c.status = 'active' AND c.public_slug IS NOT NULL AND oc.claimed_at IS NOT NULL ORDER BY g.linked_at ASC")
     .bind(sub.google_sub)
     .all<GoogleRecoveryCard>();
   return rows.results ?? [];
@@ -344,7 +344,7 @@ export async function recoverGoogleOwnerSession(token: string, cardId: string, d
     .first<{ google_sub: string }>();
   if (!grant) return null;
   const card = await db
-    .prepare("SELECT c.id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.card_id = ?2 AND g.email_verified = 1 AND c.status = 'active' AND oc.claimed_at IS NOT NULL")
+    .prepare("SELECT c.id, c.public_slug FROM google_owner_accounts g JOIN nfc_cards c ON c.id = g.card_id JOIN owner_credentials oc ON oc.card_id = c.id WHERE g.google_sub = ?1 AND g.card_id = ?2 AND g.email_verified = 1 AND c.status = 'active' AND c.public_slug IS NOT NULL AND oc.claimed_at IS NOT NULL")
     .bind(grant.google_sub, cardId)
     .first<{ id: string; public_slug: string | null }>();
   if (!card) return null;

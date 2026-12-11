@@ -3,11 +3,13 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import test from "node:test";
 
 test("OpenNext wrapper handles scheduled cleanup with local D1 and R2 bindings", { timeout: 90_000 }, async () => {
+  // Each workerd test needs its own port and inspector port: test files run in parallel.
   const port = 8798;
+  const inspectorPort = 9238;
   const persistDir = ".wrangler/state/open-next-scheduled-test-v3";
   const config = "tests/workerd/open-next-scheduled.wrangler.jsonc";
   execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "tapbayan-open-next-scheduled-test", "--local", "--persist-to", persistDir, "--config", config], { stdio: "ignore" });
-  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", config, "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port)], { stdio: "ignore" });
+  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", config, "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspectorPort)], { stdio: "ignore" });
   const endpoint = `http://127.0.0.1:${port}/`;
   try {
     let ready = false;

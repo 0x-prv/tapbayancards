@@ -8,11 +8,13 @@ export function RecoveryForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const token = searchParams.get("token");
-    const googleMode = searchParams.get("method") === "google";
     const googleFailure = searchParams.get("google");
+    // A failed Google callback also carries method=google; its message belongs
+    // on the recovery landing, not on the card picker.
+    const googleMode = searchParams.get("method") === "google" && !googleFailure;
     const [status, setStatus] = useState<RecoveryStatus>("idle");
     const [message, setMessage] = useState("");
-    const [googleCards, setGoogleCards] = useState<any[]>([]);
+    const [googleCards, setGoogleCards] = useState<Array<{ index: number; label: string }>>([]);
     const submissionLock = useRef(false);
     async function loadGoogleCards() {
         setMessage("");
@@ -20,12 +22,14 @@ export function RecoveryForm() {
             const response = await fetch("/api/auth/google/recovery", { credentials: "same-origin", cache: "no-store" });
             const body = await response.json();
             if (!response.ok || !body.success) throw new Error(body.error || "Google recovery session expired.");
-            setGoogleCards(body.cards ?? []);
+            const cards = body.cards ?? [];
+            if (!cards.length) throw new Error("No active card is linked to this Google account.");
+            setGoogleCards(cards);
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Google recovery session expired.");
         }
     }
-    async function restoreGoogleAccess(index: any) {
+    async function restoreGoogleAccess(index: number) {
         if (submissionLock.current) return;
         submissionLock.current = true;
         setStatus("submitting");
@@ -57,11 +61,14 @@ export function RecoveryForm() {
               {status === "submitting" ? "Restoring access…" : `Recover ${card.label}`}
             </button>)}
           </div>
-          {!googleCards.length ? <button type="button" onClick={() => void loadGoogleCards()} className="btn btn-secondary btn-full mt-4 min-h-12">
-            {message ? "Try again" : "Show linked cards"}
+          {!googleCards.length && !message ? <button type="button" onClick={() => void loadGoogleCards()} className="btn btn-primary btn-full mt-4 min-h-12">
+            Show my linked cards
           </button> : null}
+          {!googleCards.length && message ? <a href="/api/auth/google/start?purpose=recover" className="btn btn-secondary btn-full mt-4 min-h-12">
+            Continue with Google again
+          </a> : null}
           <Link href="/recover" className="btn btn-quiet btn-full mt-4 min-h-11">
-            Use a private recovery link
+            Other recovery options
           </Link>
         </section>
       </div>
@@ -84,8 +91,29 @@ export function RecoveryForm() {
             setMessage(error instanceof Error ? error.message : "This recovery link is invalid or expired.");
         }
     }
-    const effectiveStatus = token ? status : "error";
-    const effectiveMessage = token ? message || "This secure, one-time link lets you claim ownership of your existing card. Continue only if you requested it." : googleFailure === "failed" ? "Google recovery could not be completed. Try again, or use a private recovery link." : googleFailure === "cancelled" ? "Google recovery was cancelled. You can try again or use a private recovery link." : googleFailure === "unavailable" ? "Google recovery is temporarily unavailable. Try again later or use a private recovery link." : "This recovery link is missing its secure token.";
+    if (!token) {
+        const failureMessage = googleFailure === "failed" ? "Google recovery could not be completed. Check that you chose the Google account linked to your card, then try again." : googleFailure === "cancelled" ? "Google recovery was cancelled. You can try again when you are ready." : googleFailure === "unavailable" ? "Google recovery is temporarily unavailable. Try again later." : googleFailure === "rate-limited" ? "Too many recovery attempts from this network. Wait a few minutes, then try again." : googleFailure === "already-linked" ? "That card is linked to a different Google account. Use the Google account you linked before." : "";
+        return <main className="min-h-dvh bg-background text-text-primary">
+      <div className="content-shell flex min-h-dvh items-center py-10 sm:py-12">
+        <section aria-labelledby="recovery-heading" className="mx-auto w-full max-w-md border border-border bg-surface p-6 text-center shadow-[var(--shadow-sm)] sm:p-8">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center border border-brand/25 bg-brand-soft text-brand">
+            <ShieldCheck aria-hidden="true" size={21} />
+          </div>
+          <h1 id="recovery-heading" className="page-title mt-5 text-center">Recover card access</h1>
+          <p className="body-text mt-3 text-center text-text-secondary">
+            Continue with the Google account you linked to your card. If you never linked Google, ask Tapbayan for a private one-time recovery link.
+          </p>
+          {failureMessage ? <p role="alert" className="mt-4 text-sm text-danger">{failureMessage}</p> : null}
+          <a href="/api/auth/google/start?purpose=recover" className="btn btn-primary btn-full mt-6 min-h-12">
+            Continue with Google
+          </a>
+          <Link href="/" className="btn btn-quiet btn-full mt-4 min-h-11">Back to home</Link>
+        </section>
+      </div>
+    </main>;
+    }
+    const effectiveStatus = status;
+    const effectiveMessage = message || "This secure, one-time link lets you claim ownership of your existing card. Continue only if you requested it.";
     return <main className="min-h-dvh bg-background text-text-primary">
       <div className="content-shell flex min-h-dvh items-center py-10 sm:py-12">
         <section aria-labelledby="recovery-heading" className="mx-auto w-full max-w-md border border-border bg-surface p-6 text-center shadow-[var(--shadow-sm)] sm:p-8">
@@ -102,9 +130,6 @@ export function RecoveryForm() {
             <ShieldCheck aria-hidden="true" size={17} />
             Claim Ownership
           </button> : null}
-          {!token ? <a href="/api/auth/google/start?purpose=recover" className="btn btn-secondary btn-full mt-3 min-h-12">
-            Continue with Google
-          </a> : null}
           {effectiveStatus === "submitting" ? <button type="button" disabled className="btn btn-primary btn-full mt-6" aria-busy="true">
             <LoaderCircle aria-hidden="true" className="animate-spin" size={17} />
             Claiming ownership…

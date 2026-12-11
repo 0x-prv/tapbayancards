@@ -4,10 +4,12 @@ import test from "node:test";
 import { PNG } from "pngjs";
 
 test("Gallery image decode and normalization run inside Cloudflare workerd", { timeout: 90_000 }, async () => {
-  const port = 8798;
+  // Each workerd test needs its own port and inspector port: test files run in parallel.
+  const port = 8796;
+  const inspectorPort = 9236;
   const persistDir = ".wrangler/state/gallery-image-runtime-test-v1";
   execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "tapbayan-runtime-test", "--local", "--persist-to", persistDir, "--config", "tests/workerd/wrangler.jsonc"], { stdio: "ignore" });
-  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port)], { stdio: "ignore" });
+  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspectorPort)], { stdio: "ignore" });
   const endpoint = `http://127.0.0.1:${port}/gallery`;
   try {
     let ready = false;
