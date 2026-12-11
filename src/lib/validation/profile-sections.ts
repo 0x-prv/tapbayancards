@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROFILE_SECTION_ICONS, PROFILE_SECTION_TYPES, WEEK_DAYS } from "@/types/profile-sections";
+import { GAMING_ID_LIMIT, PROFILE_SECTION_ICONS, PROFILE_SECTION_TYPES, WEEK_DAYS, withLateBuiltInSections } from "@/types/profile-sections";
 
 const identifier = z.string().trim().min(3).max(80).regex(/^[A-Za-z0-9_-]+$/);
 const title = z.string().trim().min(1).max(80);
@@ -12,15 +12,17 @@ const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const sectionItem = z.object({
-  id: z.string().trim().min(3).max(80).regex(/^(about-me|projects|skills|experience|highlights|work-services|education|certifications|achievements|testimonials|resume-cv|products|gallery|business-hours|location|booking|contact-me|custom-[A-Za-z0-9_-]+)$/),
+  id: z.string().trim().min(3).max(80).regex(/^(about-me|projects|skills|experience|highlights|work-services|education|certifications|achievements|testimonials|resume-cv|products|gallery|business-hours|location|booking|contact-me|gaming-ids|custom-[A-Za-z0-9_-]+)$/),
   type: z.enum(PROFILE_SECTION_TYPES),
   title,
   icon: z.enum(PROFILE_SECTION_ICONS),
   enabled: z.boolean(),
-  order: z.number().int().min(0).max(27),
+  order: z.number().int().min(0).max(29),
 }).strict();
 
-export const profileSectionsConfigSchema = z.object({ version: z.literal(1), sections: z.array(sectionItem).min(16).max(28) }).strict().superRefine((config, context) => {
+// Configurations saved before a late built-in section (such as Gaming IDs)
+// existed are completed before validation, so they still parse.
+export const profileSectionsConfigSchema = z.preprocess(withLateBuiltInSections, z.object({ version: z.literal(1), sections: z.array(sectionItem).min(16).max(30) }).strict().superRefine((config, context) => {
   const ids = new Set<string>(); const orders = new Set<number>(); const builtIns = new Set<string>(); let customCount = 0;
   config.sections.forEach((section, index) => {
     if (ids.has(section.id)) context.addIssue({ code: "custom", path: ["sections", index, "id"], message: "Section identifiers must be unique." });
@@ -37,7 +39,7 @@ export const profileSectionsConfigSchema = z.object({ version: z.literal(1), sec
   });
   if (customCount > 12) context.addIssue({ code: "custom", path: ["sections"], message: "Profiles can have up to 12 custom sections." });
   for (const type of PROFILE_SECTION_TYPES.filter((value) => value !== "custom")) if (!builtIns.has(type)) context.addIssue({ code: "custom", path: ["sections"], message: `Missing built-in section: ${type}.` });
-});
+}));
 
 const entryBase = { id: identifier, title, description };
 const experience = z.object({ id: identifier, position: title, company: title, startDate: month, endDate: month.nullable(), current: z.boolean(), description }).strict().superRefine((item, context) => {
@@ -52,6 +54,17 @@ const externalLink = z.string().trim().max(2048).url().refine((value) => {
   try { const url = new URL(value); return (url.protocol === "https:" || url.protocol === "http:") && Boolean(url.hostname) && !url.username && !url.password; } catch { return false; }
 }, "Use a public http:// or https:// URL.");
 const optionalExternalLink = externalLink.optional().or(z.literal(""));
+
+// Gaming IDs: free-text game names (no fixed list). A UID is copied verbatim, so
+// it is a single line of visible characters; spaces, "#" and "()" are allowed
+// for formats such as "Name#TAG" or "123456789 (1234)".
+const singleLine = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
+const gamingId = z.object({
+  id: identifier,
+  game: z.string().trim().min(1, "Add a game name.").max(80).regex(singleLine, "Use a single line of text."),
+  username: z.string().trim().max(64).regex(singleLine, "Use a single line of text."),
+  uid: z.string().trim().min(1, "Add a UID or player ID.").max(64).regex(singleLine, "Use a single line of text."),
+}).strict();
 
 export const profileSectionContentSchema = z.object({
   version: z.literal(1),
@@ -71,6 +84,12 @@ export const profileSectionContentSchema = z.object({
     });
   }),
   location: z.object({ address: z.string().trim().max(500), mapUrl: optionalExternalLink }).strict().refine((value) => Boolean(value.address || value.mapUrl), "Add an address or map link.").nullable(),
+  // Optional: absent in content saved before Gaming IDs existed, and in saves
+  // from editors that predate it. Saving keeps the stored list when omitted.
+  gamingIds: z.array(gamingId).max(GAMING_ID_LIMIT).superRefine((items, context) => {
+    const seen = new Set<string>();
+    items.forEach((item, index) => { if (seen.has(item.id)) context.addIssue({ code: "custom", path: [index, "id"], message: "Gaming ID entries must be unique." }); seen.add(item.id); });
+  }).optional(),
   customSections: z.array(z.object({ id: z.string().regex(/^custom-[A-Za-z0-9_-]+$/).max(80), text: z.string().trim().max(4000), links: z.array(z.object({ label: title, url: externalLink }).strict()).max(8) }).strict()).max(12).superRefine((items, context) => {
     const seen = new Set<string>();
     items.forEach((item, index) => { if (seen.has(item.id)) context.addIssue({ code: "custom", path: [index, "id"], message: "Custom section identifiers must be unique." }); seen.add(item.id); });

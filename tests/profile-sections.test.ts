@@ -24,12 +24,12 @@ function makeProfile(overrides: Record<string, unknown> = {}) {
 }
 
 test("the typed registry defines all supported built-in sections and stable defaults", () => {
-  assert.equal(PROFILE_SECTION_REGISTRY.length, 17);
-  assert.deepEqual(PROFILE_SECTION_REGISTRY.map((section) => section.type), ["about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery"]);
+  assert.equal(PROFILE_SECTION_REGISTRY.length, 18);
+  assert.deepEqual(PROFILE_SECTION_REGISTRY.map((section) => section.type), ["about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "gaming-ids"]);
   assert.equal(PROFILE_SECTION_ICONS.includes("star"), true);
   assert.equal(defaultConfig.version, 1);
-  assert.equal(defaultConfig.sections.length, 17);
-  assert.deepEqual(defaultConfig.sections.map((section) => section.order), Array.from({ length: 17 }, (_, index) => index));
+  assert.equal(defaultConfig.sections.length, 18);
+  assert.deepEqual(defaultConfig.sections.map((section) => section.order), Array.from({ length: 18 }, (_, index) => index));
   assert.equal(defaultConfig.sections.every((section) => section.id === section.type && section.enabled === (section.type !== "gallery")), true);
 });
 

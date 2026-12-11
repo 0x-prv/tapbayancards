@@ -56,6 +56,13 @@ function serializeIdentity(identity: ProfileIdentity | undefined): string {
   return JSON.stringify(normalizeProfileIdentity(identity));
 }
 
+// A save without section content keeps what is stored. A save whose content
+// omits gamingIds (an editor that predates Gaming IDs) keeps the stored list.
+function mergeSectionContent(input: ProfileFieldsInput["sectionContent"], existing: ProfileRecord["sectionContent"] | undefined): ProfileRecord["sectionContent"] {
+  const base = (input ?? existing ?? createEmptySectionContent()) as ProfileRecord["sectionContent"];
+  return { ...base, gamingIds: base.gamingIds ?? existing?.gamingIds ?? [] };
+}
+
 const mapProfile = (row: ProfileRow): ProfileRecord => {
   const music = { enabled: row.song_on_repeat_enabled === 1, title: row.song_on_repeat_title ?? "", artist: row.song_on_repeat_artist ?? "", url: row.song_on_repeat_url ?? "", };
   const validType = (PROFILE_STATUS_TYPES as readonly string[]).includes(row.profile_status_type) ? row.profile_status_type : null;
@@ -97,7 +104,7 @@ const mapProfile = (row: ProfileRow): ProfileRecord => {
     }, createDefaultSectionConfig),
     sectionContent: parseVersionedJson(row.section_content_json, (value) => {
       const parsed = profileSectionContentSchema.safeParse(value);
-      return parsed.success ? (parsed.data as ProfileRecord["sectionContent"]) : undefined;
+      return parsed.success ? ({ ...parsed.data, gamingIds: parsed.data.gamingIds ?? [] } as ProfileRecord["sectionContent"]) : undefined;
     }, createEmptySectionContent),
     appearanceMode: row.appearance_mode === "dark" ? "dark" : "light",
     songOnRepeat: music,
@@ -156,7 +163,7 @@ export async function saveProfile(cardId: string, slug: string, input: ProfileFi
     const id = existing?.id ?? newDatabaseId();
     const professionCover = input.professionCover === undefined ? existing?.professionCover ?? null : input.professionCover;
     const sectionsConfig = input.sectionsConfig ?? existing?.sectionsConfig ?? createDefaultSectionConfig();
-    const sectionContent = input.sectionContent ?? existing?.sectionContent ?? createEmptySectionContent();
+    const sectionContent = mergeSectionContent(input.sectionContent, existing?.sectionContent);
     const identity = input.identity ?? existing?.identity ?? normalizeProfileIdentity(undefined);
     await db.prepare("INSERT INTO public_profiles (id, card_id, slug, name, title, business, bio, phone, email, industry_id, profile_image_url, cover_image_url, cta_label, cta_url, appearance_mode, profile_image_adjustment_json, profile_photo_style, profile_photo_shape, profile_photo_soft_fade, profession_cover_mode, profession_cover_id, profession_cover_label, profession_cover_accent_color, profession_cover_animation_enabled, cover_image_adjustment_json, business_name, business_description, business_logo_url, business_website, business_services_json, business_links_json, resume_storage_key, resume_file_name, resume_title, resume_is_public, sections_config_json, section_content_json, identity_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38) ON CONFLICT(card_id) DO UPDATE SET slug = excluded.slug, name = excluded.name, title = excluded.title, business = excluded.business, bio = excluded.bio, phone = excluded.phone, email = excluded.email, industry_id = excluded.industry_id, profile_image_url = excluded.profile_image_url, cover_image_url = excluded.cover_image_url, cta_label = excluded.cta_label, cta_url = excluded.cta_url, appearance_mode = excluded.appearance_mode, profile_image_adjustment_json = excluded.profile_image_adjustment_json, profile_photo_style = excluded.profile_photo_style, profile_photo_shape = excluded.profile_photo_shape, profile_photo_soft_fade = excluded.profile_photo_soft_fade, profession_cover_mode = excluded.profession_cover_mode, profession_cover_id = excluded.profession_cover_id, profession_cover_label = excluded.profession_cover_label, profession_cover_accent_color = excluded.profession_cover_accent_color, profession_cover_animation_enabled = excluded.profession_cover_animation_enabled, cover_image_adjustment_json = excluded.cover_image_adjustment_json, business_name = excluded.business_name, business_description = excluded.business_description, business_logo_url = excluded.business_logo_url, business_website = excluded.business_website, business_services_json = excluded.business_services_json, business_links_json = excluded.business_links_json, sections_config_json = excluded.sections_config_json, section_content_json = excluded.section_content_json, identity_json = excluded.identity_json, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").bind(id, cardId, slug, input.name, input.title, input.business, input.bio, input.contact.phone, input.contact.email, input.industry, input.profileImageUrl ?? null, input.coverImageUrl ?? null, input.cta?.label ?? null, input.cta?.url ?? null, input.appearanceMode, JSON.stringify(input.profileImageAdjustment), input.profilePhotoStyle, input.profilePhotoShape, input.profilePhotoSoftFade ? 1 : 0, professionCover?.mode ?? null, professionCover?.profession ?? null, professionCover?.label ?? null, professionCover?.accentColor ?? null, professionCover?.animationEnabled ? 1 : professionCover ? 0 : null, JSON.stringify(input.coverImageAdjustment), input.businessName, input.businessDescription, input.businessLogoUrl ?? null, input.businessWebsite || null, JSON.stringify(input.businessServices), JSON.stringify(input.businessLinks), input.resume?.storageKey ?? null, input.resume?.fileName ?? null, input.resume?.title ?? null, input.resume?.isPublic ? 1 : 0, JSON.stringify(sectionsConfig), JSON.stringify(sectionContent), serializeIdentity(identity)).run();
     const profile = await getProfileByCardId(cardId, db);
@@ -194,7 +201,7 @@ export async function saveOwnerProfile(cardId: string, input: ProfileFieldsInput
             ])));
     const professionCover = input.professionCover === undefined ? existing.professionCover : input.professionCover;
     const sectionsConfig = input.sectionsConfig ?? existing.sectionsConfig;
-    const sectionContent = input.sectionContent ?? existing.sectionContent;
+    const sectionContent = mergeSectionContent(input.sectionContent, existing.sectionContent);
     const identity = input.identity ?? existing.identity ?? normalizeProfileIdentity(undefined);
     const idMap = new Map();
     if (portfolio) for (const project of portfolio){

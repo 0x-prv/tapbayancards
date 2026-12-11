@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { ArrowDown, ArrowUp, Trash2, Plus, Check } from "lucide-react";
 import { ReorderButtons } from "@/components/editor/reorder-buttons";
-import { moveSectionEntry, PROFILE_SECTION_ICONS, WEEK_DAYS } from "@/types/profile-sections";
+import { GAMING_ID_LIMIT, moveSectionEntry, PROFILE_SECTION_ICONS, SUGGESTED_GAMES, WEEK_DAYS, type GamingIdEntry } from "@/types/profile-sections";
 import { hasProfileSectionContent } from "@/lib/profile-sections";
 import { ProfileSectionIconView } from "@/components/profile/profile-section-navigation";
 const iconLabels = {
@@ -26,7 +26,8 @@ const iconLabels = {
     star: "Star",
     heart: "Heart",
     globe: "Web",
-    camera: "Camera"
+    camera: "Camera",
+    gamepad: "Gaming"
 };
 const dayLabels = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
 const requiredContentFields = new Set([
@@ -44,7 +45,9 @@ const requiredContentFields = new Set([
     "Testimonial",
     "Product name",
     "Link label",
-    "https:// link"
+    "https:// link",
+    "Game name",
+    "UID / Player ID"
 ]);
 const contentExamples = {
     Position: "e.g. Store manager",
@@ -62,16 +65,19 @@ const contentExamples = {
     "https:// link": "https://example.com",
     "External link (optional)": "https://example.com",
     "Product link (optional)": "https://example.com/product",
-    "Map link (optional)": "https://maps.google.com/..."
+    "Map link (optional)": "https://maps.google.com/...",
+    "Game name": "e.g. Mobile Legends: Bang Bang",
+    "In-game username (optional)": "e.g. CaseyPlays",
+    "UID / Player ID": "e.g. 123456789 (1234)"
 };
-function TextField({ label, value, onChange, maxLength = 160, type = "text", disabled = false, required = requiredContentFields.has(label) }: any) {
+function TextField({ label, value, onChange, maxLength = 160, type = "text", disabled = false, required = requiredContentFields.has(label), list, inputMode, autoComplete, spellCheck }: any) {
     return <label className="form-group">
       <span className="form-label">
         {label}
         {" "}
         <span className="field-requirement">{required ? "Required" : "Optional"}</span>
       </span>
-      <input className="form-input text-[16px]" type={type} maxLength={maxLength} value={value} disabled={disabled} placeholder={contentExamples[label as keyof typeof contentExamples] ?? "Add details (optional)"} onChange={(event) => onChange(event.target.value)} />
+      <input className="form-input text-[16px]" type={type} maxLength={maxLength} value={value} disabled={disabled} placeholder={contentExamples[label as keyof typeof contentExamples] ?? "Add details (optional)"} list={list} inputMode={inputMode} autoComplete={autoComplete} autoCapitalize={autoComplete === "off" ? "none" : undefined} autoCorrect={autoComplete === "off" ? "off" : undefined} spellCheck={spellCheck} onChange={(event) => onChange(event.target.value)} />
     </label>;
 }
 function TextAreaField({ label, value, onChange, maxLength = 1800, required = false }: any) {
@@ -104,6 +110,27 @@ function AddEntry({ label, disabled, onClick }: any) {
       <Plus aria-hidden="true" size={16} />
       {label}
     </button>;
+}
+function GamingIdsContent({ entries, onChange }: { entries: GamingIdEntry[]; onChange: (entries: GamingIdEntry[]) => void }) {
+    const update = (index: number, changes: Partial<GamingIdEntry>) => onChange(entries.map((entry, j) => j === index ? { ...entry, ...changes } : entry));
+    return <ContentGroup title={`Your gaming accounts · ${entries.length}`} empty={!entries.length} emptyText="No gaming accounts yet. Add the games you play below.">
+      <datalist id="gaming-id-game-suggestions">
+        {SUGGESTED_GAMES.map((game) => <option value={game} key={game} />)}
+      </datalist>
+      {entries.map((item, i) => <div className="section-entry-fields" key={item.id}>
+        <TextField label="Game name" maxLength={80} list="gaming-id-game-suggestions" autoComplete="off" value={item.game} onChange={(game: string) => update(i, { game })} />
+        <TextField label="In-game username (optional)" required={false} maxLength={64} autoComplete="off" spellCheck={false} value={item.username} onChange={(username: string) => update(i, { username })} />
+        <TextField label="UID / Player ID" maxLength={64} autoComplete="off" spellCheck={false} value={item.uid} onChange={(uid: string) => update(i, { uid })} />
+        <EntryActions
+          onRemove={() => onChange(entries.filter((_, j) => j !== i))}
+          onMoveUp={() => onChange(moveSectionEntry(entries, i, -1))}
+          onMoveDown={() => onChange(moveSectionEntry(entries, i, 1))}
+          moveUpDisabled={i === 0}
+          moveDownDisabled={i === entries.length - 1}
+        />
+      </div>)}
+      <AddEntry label="Add gaming account" disabled={entries.length >= GAMING_ID_LIMIT} onClick={() => onChange([...entries, { id: `game-${nanoid()}`, game: "", username: "", uid: "" }])} />
+    </ContentGroup>;
 }
 export function SectionsEditor({ config, content, onConfigChange, onContentChange, mode = "configuration", selectedContentId, draft, visibleCount = 0, renderInlineEditor }: any) {
     const ordered = useMemo(() => [
@@ -368,6 +395,7 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
           <TextAreaField label="Display address (optional with a map link)" maxLength={500} value={content.location?.address ?? ""} onChange={(address: any) => onContentChange({ ...content, location: address || content.location?.mapUrl ? { address, mapUrl: content.location?.mapUrl } : null })} />
           <TextField label="Map link (optional)" maxLength={2048} value={content.location?.mapUrl ?? ""} onChange={(mapUrl: any) => onContentChange({ ...content, location: content.location?.address || mapUrl ? { address: content.location?.address ?? "", mapUrl } : null })} />
         </ContentGroup> : null}
+        {selectedContentId === "gaming-ids" ? <GamingIdsContent entries={content.gamingIds ?? []} onChange={(gamingIds: GamingIdEntry[]) => onContentChange({ ...content, gamingIds })} /> : null}
         {config.sections.filter((section: any) => section.type === "custom" && section.id === selectedContentId).map((section: any) => {
                         const custom = content.customSections.find((item: any) => item.id === section.id);
                         if (!custom) return null;

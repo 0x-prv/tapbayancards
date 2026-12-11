@@ -273,6 +273,7 @@ test("all built-in and custom content sections round-trip through the migration-
     products: [{ id: "product-audit-one", name: "Design template", description: "Editable template.", price: "₱900", url: "https://example.com/product" }],
     businessHours: [{ day: "monday" as const, closed: false, opens: "09:00", closes: "17:00" }, { day: "tuesday" as const, closed: true, opens: null, closes: null }],
     location: { address: "Makati City", mapUrl: "https://maps.example.com/place" },
+    gamingIds: [{ id: "game-audit-one", game: "Mobile Legends: Bang Bang", username: "AuditPlays", uid: "123456789 (1234)" }],
     customSections: [{ id: customId, text: "Selected work and process.", links: [{ label: "Read the notes", url: "https://example.com/notes" }] }],
   };
   const profile = profileFieldsSchema.parse({

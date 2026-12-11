@@ -805,7 +805,8 @@ const contentHelp = {
     testimonials: "Share kind words from a customer, coworker, or teacher. Their name and what they said are needed.",
     products: "Show things you sell. Add a name; price, description, and shop link are optional.",
     "business-hours": "Add the days and times people can visit or call. Choose “Closed” for days you are not open.",
-    location: "Add an address, a map link, or both. At least one is needed to show this section."
+    location: "Add an address, a map link, or both. At least one is needed to show this section.",
+    "gaming-ids": "Add the games you play so people can find you. The game name and your UID or player ID are needed; visitors can copy your UID with one tap."
 };
 function ContentSection({ id, props }: any) {
     const help = id === "contact-me" ? "" : contentHelp[id as keyof typeof contentHelp] ?? (id.startsWith("custom-") ? "Write a short note for this section. You can also add links below." : "Add the details you want people to see on your card. You can change them later.");
@@ -877,6 +878,7 @@ function renderContentEditor(id: any, props: any) {
         case "products":
         case "business-hours":
         case "location":
+        case "gaming-ids":
         default:
             return <SectionsEditor mode="content" selectedContentId={id} config={draft.sectionsConfig} content={draft.sectionContent} onConfigChange={(value: any) => props.updateDraft("sectionsConfig", value)} onContentChange={(value: any) => props.updateDraft("sectionContent", value)} />;
     }

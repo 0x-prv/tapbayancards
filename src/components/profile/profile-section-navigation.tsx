@@ -1,4 +1,4 @@
-import { Award, BriefcaseBusiness, Building2, CalendarDays, Camera, Clock3, FileText, FolderKanban, Globe2, GraduationCap, Heart, Mail, MapPin, Package, Quote, Sparkles, Star, Trophy, UserRound, Wrench } from "lucide-react";
+import { Award, BriefcaseBusiness, Building2, CalendarDays, Camera, Clock3, Gamepad2, FileText, FolderKanban, Globe2, GraduationCap, Heart, Mail, MapPin, Package, Quote, Sparkles, Star, Trophy, UserRound, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { PublicProfile } from "@/types/profile";
 import { getProfileNavigationSections } from "@/lib/profile-sections";
@@ -8,7 +8,7 @@ import { profileSectionPath } from "@/lib/profile-section-routes";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const icons: Record<ProfileSectionIcon, LucideIcon> = { user: UserRound, folder: FolderKanban, wrench: Wrench, briefcase: BriefcaseBusiness, sparkles: Sparkles, building: Building2, "graduation-cap": GraduationCap, award: Award, trophy: Trophy, quote: Quote, "file-text": FileText, package: Package, clock: Clock3, "map-pin": MapPin, calendar: CalendarDays, mail: Mail, star: Star, heart: Heart, globe: Globe2, camera: Camera };
+const icons: Record<ProfileSectionIcon, LucideIcon> = { user: UserRound, folder: FolderKanban, wrench: Wrench, briefcase: BriefcaseBusiness, sparkles: Sparkles, building: Building2, "graduation-cap": GraduationCap, award: Award, trophy: Trophy, quote: Quote, "file-text": FileText, package: Package, clock: Clock3, "map-pin": MapPin, calendar: CalendarDays, mail: Mail, star: Star, heart: Heart, globe: Globe2, camera: Camera, gamepad: Gamepad2 };
 
 export function ProfileSectionIconView({ icon, size = 18 }: { icon: string; size?: number }) {
   const Icon = icons[icon as ProfileSectionIcon] ?? icons.folder;

@@ -887,6 +887,20 @@ a.profile-section-navigation-link:hover { color: var(--brand-primary-hover); }
 .profile-product-copy .profile-product-price { font-size: 12px; }
 .profile-product-action { display: inline-flex; flex: none; align-items: center; gap: 1px; min-height: 44px; color: var(--profile-accent); font-size: 12px; font-weight: 680; text-decoration: none; }
 .profile-product-action:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 1px; border-radius: 4px; }
+/* Gaming IDs: game name leads, the UID is large and selectable, copy is a 44px target. */
+.profile-gaming-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.profile-gaming-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--profile-border); color: var(--profile-copy); }
+.profile-gaming-row:first-child { padding-top: 0; border-top: 0; }
+.profile-gaming-copy { display: grid; flex: 1; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.profile-gaming-copy h3 { color: var(--profile-text); font-size: 15px; font-weight: 700; line-height: 1.3; }
+.profile-gaming-username { color: var(--profile-copy); font-size: 13px; }
+.profile-gaming-uid { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-top: 2px; }
+.profile-gaming-uid-label { flex: none; color: var(--profile-copy); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.profile-gaming-uid-value { min-width: 0; color: var(--profile-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; -webkit-user-select: all; user-select: all; }
+.profile-gaming-error { color: var(--profile-copy); font-size: 12px; }
+.profile-gaming-copy-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 104px; min-height: 44px; padding: 0 14px; border: 1px solid var(--profile-border); border-radius: 999px; background: var(--profile-control); color: var(--profile-accent); font-size: 13px; font-weight: 680; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.profile-gaming-copy-button.is-copied { color: var(--profile-text); }
+.profile-gaming-copy-button:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 2px; }
 .profile-gallery-preview { display: flex; align-items: stretch; gap: 10px; width: 100%; margin-inline: 0; padding: 2px 2px 8px; border-radius: 11px; touch-action: pan-x pan-y; }
 .profile-gallery-preview-item { display: flex; flex-direction: column; flex: 0 0 min(76%, 320px); min-width: 0; border-radius: 11px; background: var(--profile-control); scroll-snap-align: start; overflow: hidden; }
 .profile-gallery-preview-item img { width: 100%; height: auto; max-height: min(62svh, 480px); object-fit: contain; display: block; aspect-ratio: 4/3; }

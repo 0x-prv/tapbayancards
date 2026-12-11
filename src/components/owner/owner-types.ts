@@ -2,7 +2,7 @@ import { clonePortfolioItem } from "../../types/portfolio.ts";
 import { DEFAULT_PROFILE_PHOTO_STYLE } from "@/types/profile";
 import { DEFAULT_IMAGE_ADJUSTMENT } from "@/types/image-adjustment";
 import { normalizeProfileIdentity } from "@/types/profile-identity";
-import { createDefaultSectionConfig, createEmptySectionContent } from "@/types/profile-sections";
+import { createDefaultSectionConfig, createEmptySectionContent, type GamingIdEntry } from "@/types/profile-sections";
 import { profileSectionContentSchema } from "@/lib/validation/profile-sections";
 import { portfolioProjectSchema } from "@/lib/validation/upload";
 import { SOCIAL_PLATFORMS, validateSocialUrl } from "@/types/social";
@@ -160,6 +160,7 @@ export function toProfileDraft(profile: PublicProfile, gallery: GalleryAlbumDraf
             products: profile.sectionContent.products.map((item: any) => ({ ...item })),
             businessHours: profile.sectionContent.businessHours.map((item: any) => ({ ...item })),
             location: profile.sectionContent.location ? { ...profile.sectionContent.location } : null,
+            gamingIds: (profile.sectionContent.gamingIds ?? []).map((item: GamingIdEntry) => ({ ...item })),
             customSections: profile.sectionContent.customSections.map((item: any) => ({ ...item, links: item.links.map((link: any) => ({ ...link })) }))
         } : createEmptySectionContent(),
         ctaEnabled: Boolean(profile.cta),
@@ -213,11 +214,11 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
     if (!sectionContentResult.success) {
         const issue = sectionContentResult.error.issues[0];
         const [collection, index, field] = issue?.path ?? [];
-        errors.contentSection = collection === "customSections" && typeof index === "number" ? draft.sectionContent.customSections[index]?.id : typeof collection === "string" ? collection : undefined;
-        const sectionNames = { experience: "Experience", education: "Education", highlights: "Highlights", achievements: "Achievements", testimonials: "Testimonials", products: "Products", businessHours: "Business hours", location: "Location", customSections: "Custom section" };
-        const fieldNames = { position: "position", company: "company", school: "school", program: "course or program", startDate: "start month", endDate: "end month", title: "title", name: "name", text: "testimonial", url: "web link", label: "link name", opens: "opening time", closes: "closing time", address: "address or map link", mapUrl: "map link" };
+        errors.contentSection = collection === "customSections" && typeof index === "number" ? draft.sectionContent.customSections[index]?.id : collection === "gamingIds" ? "gaming-ids" : typeof collection === "string" ? collection : undefined;
+        const sectionNames = { experience: "Experience", education: "Education", highlights: "Highlights", achievements: "Achievements", testimonials: "Testimonials", products: "Products", businessHours: "Business hours", location: "Location", gamingIds: "Gaming IDs", customSections: "Custom section" };
+        const fieldNames = { position: "position", company: "company", school: "school", program: "course or program", startDate: "start month", endDate: "end month", title: "title", name: "name", text: "testimonial", url: "web link", label: "link name", opens: "opening time", closes: "closing time", address: "address or map link", mapUrl: "map link", game: "game name", uid: "player ID or UID", username: "username" };
         const fieldName = typeof field === "string" ? fieldNames[field as keyof typeof fieldNames] : undefined;
-        const detail = issue?.message.includes("End date must") ? "Choose an end month after the start month." : issue?.message.includes("Current positions") ? "Clear the end month or turn on “Current position.”" : issue?.message.includes("Add an address") ? "Add an address or a map link." : issue?.message.includes("Open days") ? "Choose an opening and closing time, with closing later than opening." : fieldName === "web link" || fieldName === "map link" ? "Enter a full web address starting with https://." : fieldName ? `Add ${/^[aeiou]/i.test(fieldName) ? "an" : "a"} ${fieldName} to continue.` : "Check the details in this section and try again.";
+        const detail = issue?.message.includes("End date must") ? "Choose an end month after the start month." : issue?.message.includes("Current positions") ? "Clear the end month or turn on “Current position.”" : issue?.message.includes("Add an address") ? "Add an address or a map link." : issue?.message.includes("Open days") ? "Choose an opening and closing time, with closing later than opening." : issue?.message.includes("single line") ? `Keep the ${fieldName ?? "text"} on one line.` : fieldName === "web link" || fieldName === "map link" ? "Enter a full web address starting with https://." : fieldName ? `Add ${/^[aeiou]/i.test(fieldName) ? "an" : "a"} ${fieldName} to continue.` : "Check the details in this section and try again.";
         errors.content = `${sectionNames[String(collection) as keyof typeof sectionNames] ?? "This section"}: ${detail}`;
     }
     if (draft.portfolio.length > 30 || draft.portfolio.some((project: any) => !portfolioProjectSchema.safeParse({ title: project.title, category: project.category || "General", description: project.description ?? "", projectDate: project.projectDate ?? "", externalUrl: project.externalUrl ?? "", featured: Boolean(project.featured), sortOrder: project.sortOrder ?? 0 }).success)) errors.portfolio = "Complete each project title and use valid dates and http:// or https:// project links.";

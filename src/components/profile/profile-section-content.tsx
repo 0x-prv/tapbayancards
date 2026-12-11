@@ -9,7 +9,9 @@ import { SkillsExpertise } from "@/components/profile/skills-expertise";
 import { ProfileSectionHeading } from "@/components/profile/profile-section-navigation";
 import { SwipeRail } from "@/components/profile/swipe-rail";
 import { SectionReveal } from "@/components/profile/section-reveal";
-import { getProfileNavigationSections } from "@/lib/profile-sections";
+import { GamingIdsList } from "@/components/profile/gaming-ids";
+import type { GamingIdEntry } from "@/types/profile-sections";
+import { getProfileNavigationSections, publicGamingIds } from "@/lib/profile-sections";
 import { ChevronRight, Package } from "lucide-react";
 function safeHttpUrl(value: any) {
     if (!value) return undefined;
@@ -183,6 +185,14 @@ function RenderSection({ section, profile, vcardUrl, vcardFilename }: any) {
                   {mapUrl ? <a className="profile-data-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
                     Open directions
                   </a> : null}
+                </DataSection>;
+            }
+        case "gaming-ids":
+            {
+                const entries = publicGamingIds<GamingIdEntry>(content?.gamingIds);
+                if (!entries.length) return null;
+                return <DataSection section={section} key={section.id}>
+                  <GamingIdsList entries={entries} />
                 </DataSection>;
             }
         case "custom":

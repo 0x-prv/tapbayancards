@@ -1,5 +1,5 @@
 import { getContactActionDestinations, isValidPublicCta } from "@/lib/profile-actions";
-import { createDefaultSectionConfig, createEmptySectionContent, PROFILE_SECTION_REGISTRY, type ProfileSectionType } from "@/types/profile-sections";
+import { createDefaultSectionConfig, createEmptySectionContent, PROFILE_SECTION_REGISTRY, type ProfileSectionContent, type ProfileSectionType } from "@/types/profile-sections";
 import type { PublicProfile } from "@/types/profile";
 
 export type ProfileNavigationSection = { id: string; type: ProfileSectionType; label: string; icon: string; order: number };
@@ -12,6 +12,15 @@ function safeHttpUrl(value: string | null | undefined): boolean {
 
 function hasBusinessContent(profile: PublicProfile): boolean {
   return Boolean(profile.businessName?.trim() || profile.businessDescription?.trim() || profile.businessLogoUrl || safeHttpUrl(profile.businessWebsite) || profile.businessServices?.some((entry) => entry.title.trim()) || profile.businessLinks?.some((entry) => entry.label.trim() && safeHttpUrl(entry.url)));
+}
+
+/** Only entries with a game name and a UID are shown: a UID is what visitors come for. */
+export function publicGamingIds<T extends { game: string; uid: string }>(entries: readonly T[] | undefined): T[] {
+  return (entries ?? []).filter((entry) => entry.game.trim() && entry.uid.trim());
+}
+
+function hasGamingIds(entries: ProfileSectionContent["gamingIds"] | undefined): boolean {
+  return publicGamingIds(entries).length > 0;
 }
 
 export function hasProfileSectionContent(profile: PublicProfile, type: ProfileSectionType, id: string, availability?: { projects?: boolean; gallery?: boolean }): boolean {
@@ -33,6 +42,7 @@ export function hasProfileSectionContent(profile: PublicProfile, type: ProfileSe
     case "business-hours": return Boolean(content.businessHours.some((day) => day.closed || Boolean(day.opens && day.closes)));
     case "location": return Boolean(content.location?.address.trim() || safeHttpUrl(content.location?.mapUrl));
     case "booking": return isValidPublicCta(profile.cta);
+    case "gaming-ids": return hasGamingIds(content.gamingIds);
     case "contact-me": return getContactActionDestinations(profile, "#").some((action) => action.kind !== "save");
     case "custom": {
       const custom = content.customSections.find((entry) => entry.id === id);
@@ -88,6 +98,7 @@ export function filterPublicProfileSections(profile: PublicProfile, availability
       products: visible.has("products") ? content.products : [],
       businessHours: visible.has("business-hours") ? content.businessHours : [],
       location: visible.has("location") ? content.location : null,
+      gamingIds: visible.has("gaming-ids") ? publicGamingIds(content.gamingIds) : [],
       customSections: content.customSections.filter((entry) => customVisible.has(entry.id)),
     },
   };

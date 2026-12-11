@@ -1,10 +1,10 @@
 export const PROFILE_SECTION_TYPES = [
-  "about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "custom",
+  "about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "gaming-ids", "custom",
 ] as const;
 export type ProfileSectionType = (typeof PROFILE_SECTION_TYPES)[number];
 
 export const PROFILE_SECTION_ICONS = [
-  "user", "folder", "wrench", "briefcase", "sparkles", "building", "graduation-cap", "award", "trophy", "quote", "file-text", "package", "clock", "map-pin", "calendar", "mail", "star", "heart", "globe", "camera",
+  "user", "folder", "wrench", "briefcase", "sparkles", "building", "graduation-cap", "award", "trophy", "quote", "file-text", "package", "clock", "map-pin", "calendar", "mail", "star", "heart", "globe", "camera", "gamepad",
 ] as const;
 export type ProfileSectionIcon = (typeof PROFILE_SECTION_ICONS)[number];
 export type BuiltInProfileSectionType = Exclude<ProfileSectionType, "custom">;
@@ -28,6 +28,7 @@ export const PROFILE_SECTION_REGISTRY = [
   { id: "booking", type: "booking", title: "Booking", icon: "calendar", contentModel: "profile.cta", existing: true, publicRenderable: true },
   { id: "contact-me", type: "contact-me", title: "Contact Me", icon: "mail", contentModel: "profile.contact", existing: true, publicRenderable: true },
   { id: "gallery", type: "gallery", title: "Gallery", icon: "camera", contentModel: "gallery_albums/gallery_photos", existing: false, publicRenderable: true },
+  { id: "gaming-ids", type: "gaming-ids", title: "Gaming IDs", icon: "gamepad", contentModel: "section_content.gamingIds", existing: false, publicRenderable: true },
 ] as const satisfies ReadonlyArray<{ id: BuiltInProfileSectionType; type: BuiltInProfileSectionType; title: string; icon: ProfileSectionIcon; contentModel: string; existing: boolean; publicRenderable: boolean }>;
 
 export type ProfileSectionItem = {
@@ -50,6 +51,11 @@ export type ProductEntry = { id: string; name: string; description: string; pric
 export const WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 export type BusinessHourDay = { day: (typeof WEEK_DAYS)[number]; closed: boolean; opens: string | null; closes: string | null };
 export type LocationContent = { address: string; mapUrl?: string };
+/** A player account on a game: the UID is what visitors copy to add or find the owner in-game. */
+export type GamingIdEntry = { id: string; game: string; username: string; uid: string };
+export const GAMING_ID_LIMIT = 20;
+/** Suggestions only: owners may type any game name. */
+export const SUGGESTED_GAMES = ["Mobile Legends: Bang Bang", "Call of Duty: Mobile", "PUBG Mobile", "Roblox", "Valorant", "Wild Rift", "Genshin Impact", "Free Fire", "Honor of Kings", "Clash of Clans"] as const;
 export type CustomSectionContent = { id: CustomSectionId; text: string; links: Array<{ label: string; url: string }> };
 
 export type ProfileSectionContent = {
@@ -62,6 +68,8 @@ export type ProfileSectionContent = {
   products: ProductEntry[];
   businessHours: BusinessHourDay[];
   location: LocationContent | null;
+  /** Absent in section_content_json saved before Gaming IDs existed; parsing fills it with []. */
+  gamingIds?: GamingIdEntry[];
   customSections: CustomSectionContent[];
 };
 
@@ -69,8 +77,33 @@ export function createDefaultSectionConfig(): ProfileSectionsConfig {
   return { version: 1, sections: PROFILE_SECTION_REGISTRY.map(({ id, type, title, icon }, order) => ({ id, type, title, icon, enabled: type !== "gallery", order })) };
 }
 
-export function createEmptySectionContent(): ProfileSectionContent {
-  return { version: 1, experience: [], education: [], highlights: [], achievements: [], testimonials: [], products: [], businessHours: [], location: null, customSections: [] };
+export function createEmptySectionContent(): ProfileSectionContent & { gamingIds: GamingIdEntry[] } {
+  return { version: 1, experience: [], education: [], highlights: [], achievements: [], testimonials: [], products: [], businessHours: [], location: null, gamingIds: [], customSections: [] };
+}
+
+/** Built-in sections added after profiles already saved a section configuration. */
+export const LATE_BUILT_IN_SECTIONS = ["gaming-ids"] as const satisfies ReadonlyArray<BuiltInProfileSectionType>;
+
+/**
+ * Configurations saved before a late built-in existed lack its entry. Append it
+ * (after every saved section, so the owner's order is untouched) instead of
+ * rejecting the whole configuration. Unrecognized shapes pass through unchanged.
+ */
+export function withLateBuiltInSections(value: unknown): unknown {
+  if (!value || typeof value !== "object" || !Array.isArray((value as { sections?: unknown }).sections)) return value;
+  const sections = (value as { sections: unknown[] }).sections;
+  const ids = new Set(sections.map((section) => (section && typeof section === "object" ? (section as { id?: unknown }).id : undefined)));
+  const missing = LATE_BUILT_IN_SECTIONS.filter((type) => !ids.has(type));
+  if (!missing.length) return value;
+  let nextOrder = sections.reduce<number>((max, section) => {
+    const order = section && typeof section === "object" ? (section as { order?: unknown }).order : undefined;
+    return typeof order === "number" && Number.isFinite(order) && order > max ? order : max;
+  }, -1) + 1;
+  const additions = missing.map((type) => {
+    const entry = PROFILE_SECTION_REGISTRY.find((item) => item.type === type)!;
+    return { id: entry.id, type: entry.type, title: entry.title, icon: entry.icon, enabled: true, order: nextOrder++ };
+  });
+  return { ...(value as object), sections: [...sections, ...additions] };
 }
 
 export function moveSectionEntry<T>(entries: readonly T[], index: number, direction: -1 | 1): T[] {

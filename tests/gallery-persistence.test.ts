@@ -188,7 +188,7 @@ test("migration preserves existing section preferences and adds Gallery disabled
   const sqlite = new DatabaseSync(":memory:"); sqlite.exec("PRAGMA foreign_keys=ON");
   const files = readdirSync(new URL("../migrations/", import.meta.url)).filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
   for (const file of files.filter((name) => name < "0032_gallery.sql")) sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
-  const previous = createDefaultSectionConfig().sections.filter((section) => section.id !== "gallery").map((section) => ({ ...section }));
+  const previous = createDefaultSectionConfig().sections.filter((section) => section.id !== "gallery" && section.id !== "gaming-ids").map((section) => ({ ...section }));
   previous.find((section) => section.id === "projects")!.title = "Selected Projects";
   previous.find((section) => section.id === "skills")!.enabled = false;
   sqlite.prepare("INSERT INTO nfc_cards (id,card_code,industry_id,status) VALUES ('migration-card','MIGRATION-CARD','freelancer','active')").run();
