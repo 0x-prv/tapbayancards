@@ -13,9 +13,7 @@ import { LegacySectionHashRedirect } from "@/components/profile/legacy-section-h
 import { getContactActionDestinations } from "@/lib/profile-actions";
 import { getProfileIdentityLines } from "@/types/profile-identity";
 import { filterPublicProfileSections, getProfileNavigationSections, isProfileSectionEnabled, matchesOwnerCard } from "@/lib/profile-sections";
-import { loadPublicProfilePage } from "@/lib/public-profile-page";
-import { getCardBySlug } from "@/lib/db/cards";
-import { getProfileBySlug } from "@/lib/db/profiles";
+import { loadPublicProfileMetadata, loadPublicProfilePage } from "@/lib/public-profile-page";
 import { headers } from "next/headers";
 import { recordProfileView } from "@/lib/db/profile-views";
 import { ContactExchangeButton } from "@/components/profile/contact-exchange-button";
@@ -28,9 +26,8 @@ export async function generateMetadata({ params }: any) {
         const canonical = new URL("/card/demo", process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").toString();
         return { title: "Marco Reyes | Professional Barber", description: "Illustrative Tapbayan Cards profile.", alternates: { canonical } };
     }
-    const profile = await getProfileBySlug(slug).catch(() => null);
-    const card = profile ? await getCardBySlug(slug).catch(() => null) : null;
-    if (!profile || !card || card.status !== "active" || card.id !== profile.cardId) return { title: "Digital Business Card", description: "Digital business card profile.", robots: { index: false, follow: false } };
+    const profile = await loadPublicProfileMetadata(slug);
+    if (!profile) return { title: "Digital Business Card", description: "Digital business card profile.", robots: { index: false, follow: false } };
     const description = (isProfileSectionEnabled(profile, "about-me") ? profile.bio : "") || "Professional profile and portfolio.";
     const canonical = new URL(`/card/${encodeURIComponent(slug)}`, process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").toString();
     const pageTitle = [profile.name.trim(), getProfileIdentityLines(profile).at(-1)?.value].filter(Boolean).join(" | ") || "Digital Business Card";

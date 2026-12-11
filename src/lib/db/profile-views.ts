@@ -12,9 +12,12 @@ async function dailyViewKeyHash(cardId: string, networkAddress: string, date: st
   return btoa(String.fromCharCode(...new Uint8Array(signature))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
+type ProfileViewStatsRow = { profile_view_count: number; show_profile_views: number };
+const PROFILE_VIEW_STATS_SQL = "SELECT p.profile_view_count, p.show_profile_views FROM public_profiles p JOIN nfc_cards c ON c.id = p.card_id WHERE p.card_id = ?1 AND c.status = 'active'";
+const toStats = (row: ProfileViewStatsRow | null | undefined): ProfileViewStats | null => row ? { totalViews: row.profile_view_count, showProfileViews: row.show_profile_views === 1 } : null;
+
 export async function getProfileViewStats(cardId: string, database?: D1Database): Promise<ProfileViewStats | null> {
-  const row = await requireDatabase(database).prepare("SELECT p.profile_view_count, p.show_profile_views FROM public_profiles p JOIN nfc_cards c ON c.id = p.card_id WHERE p.card_id = ?1 AND c.status = 'active'").bind(cardId).first<{ profile_view_count: number; show_profile_views: number }>();
-  return row ? { totalViews: row.profile_view_count, showProfileViews: row.show_profile_views === 1 } : null;
+  return toStats(await requireDatabase(database).prepare(PROFILE_VIEW_STATS_SQL).bind(cardId).first<ProfileViewStatsRow>());
 }
 
 /** Records one main-profile visit per card/network per UTC day; callers exclude the owner session. */
@@ -27,12 +30,17 @@ export async function recordProfileView(cardId: string, options: { networkAddres
       const keyHash = await dailyViewKeyHash(cardId, options.networkAddress, day);
       if (keyHash) {
         const expiresAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
-        await db.batch([
+        // The stats read rides in the same batch, so counting a view and reading
+        // the total cost one D1 round trip instead of two.
+        const results = await db.batch<ProfileViewStatsRow>([
           db.prepare("DELETE FROM profile_view_dedup WHERE card_id = ?1 AND expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").bind(cardId),
           db.prepare("DELETE FROM profile_view_dedup WHERE card_id = ?1 AND daily_key_hash = (SELECT daily_key_hash FROM profile_view_dedup WHERE card_id = ?1 ORDER BY expires_at, daily_key_hash LIMIT 1) AND (SELECT COUNT(*) FROM profile_view_dedup WHERE card_id = ?1) >= ?3 AND NOT EXISTS (SELECT 1 FROM profile_view_dedup WHERE card_id = ?1 AND daily_key_hash = ?2)").bind(cardId, keyHash, MAX_DAILY_DEDUP_KEYS),
           db.prepare("INSERT OR IGNORE INTO profile_view_dedup (card_id, daily_key_hash, expires_at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM profile_view_dedup WHERE card_id = ?1) < ?4 AND EXISTS (SELECT 1 FROM nfc_cards WHERE id = ?1 AND status = 'active')").bind(cardId, keyHash, expiresAt, MAX_DAILY_DEDUP_KEYS),
           db.prepare("UPDATE public_profiles SET profile_view_count = profile_view_count + 1 WHERE card_id = ?1 AND changes() = 1 AND EXISTS (SELECT 1 FROM nfc_cards WHERE id = ?1 AND status = 'active')").bind(cardId),
+          db.prepare(PROFILE_VIEW_STATS_SQL).bind(cardId),
         ]);
+        const statsRead = results[4];
+        if (Array.isArray(statsRead?.results)) return toStats(statsRead.results[0]);
       }
     } catch {
       // Tracking is best-effort. Public profile rendering must succeed when D1 writes fail.

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getCardBySlug } from "@/lib/db/cards";
 import { getProfileBySlug } from "@/lib/db/profiles";
 import { hasPortfolioProjects, listPortfolioProjects } from "@/lib/db/portfolio";
@@ -10,12 +11,30 @@ import { isProfileSectionEnabled } from "@/lib/profile-sections";
 import { listPublicGalleryPreview } from "@/lib/db/gallery";
 import { listPublicReviews } from "@/lib/db/reviews";
 
+/**
+ * The profile and its card are read in parallel, and React's request cache shares
+ * the result between generateMetadata and the page, so one card view reads them
+ * from D1 once instead of twice.
+ */
+const loadActiveProfileAndCard = cache(async (slug: string) => {
+  const [profile, card] = await Promise.all([
+    getProfileBySlug(slug).catch(() => null),
+    getCardBySlug(slug).catch(() => null),
+  ]);
+  if (!profile || !card || card.status !== "active" || card.id !== profile.cardId) return null;
+  return { profile, card };
+});
+
+/** Metadata for /card/[slug]; null when the profile is not public. */
+export async function loadPublicProfileMetadata(slug: string) {
+  return (await loadActiveProfileAndCard(slug))?.profile ?? null;
+}
+
 export async function loadPublicProfilePage(slug: string, options: { includeProjects?: boolean; includeSocials?: boolean; checkProjects?: boolean; includeGallery?: boolean } = {}): Promise<{ profile: PublicProfile; cardId?: string; projectsAvailable: boolean; galleryAvailable: boolean; contactExchangeEnabled: boolean } | null> {
   if (slug === "demo") return { profile: demoProfile, projectsAvailable: (demoProfile.portfolio ?? []).length > 0, galleryAvailable: false, contactExchangeEnabled: false };
-  const profile = await getProfileBySlug(slug).catch(() => null);
-  if (!profile) return null;
-  const card = await getCardBySlug(slug).catch(() => null);
-  if (!card || card.status !== "active" || card.id !== profile.cardId) return null;
+  const active = await loadActiveProfileAndCard(slug);
+  if (!active) return null;
+  const { profile, card } = active;
 
   const projectsSectionEnabled = profile.sectionsConfig?.version !== 1 || profile.sectionsConfig.sections.some((section) => section.id === "projects" && section.enabled);
   const shouldLoadProjects = projectsSectionEnabled && (options.includeProjects === true || (options.includeProjects !== false && options.checkProjects !== false));

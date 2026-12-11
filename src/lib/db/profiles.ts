@@ -130,31 +130,38 @@ const mapProfile = (row: ProfileRow): ProfileRecord => {
 };
 
 /** Payment methods live in their own table, so they are joined on read. */
-async function hydratePayments(profile: ProfileRecord | null, database?: any): Promise<ProfileRecord | null> {
-  if (!profile) return null;
-  const db = requireDatabase(database);
-  const row = await db.prepare("SELECT receive_payments_enabled FROM public_profiles WHERE id = ?1").bind(profile.id).first<any>();
-  const methods = await db
-    .prepare("SELECT method, storage_key, enabled, bank_name FROM payment_methods WHERE profile_id = ?1 ORDER BY CASE method WHEN 'gcash' THEN 1 WHEN 'maya' THEN 2 WHEN 'bank-transfer' THEN 3 ELSE 4 END")
-    .bind(profile.id)
-    .all<any>();
+const PAYMENT_METHOD_ORDER: Record<string, number> = { gcash: 1, maya: 2, "bank-transfer": 3 };
+type PaymentMethodRow = { method: string; storage_key: string; enabled: number; bank_name: string | null };
+
+// One D1 round trip per profile read: the payment methods come back as a JSON
+// column of the same row instead of two follow-up queries.
+const PROFILE_WITH_PAYMENTS_SQL = "SELECT p.*, (SELECT json_group_array(json_object('method', m.method, 'storage_key', m.storage_key, 'enabled', m.enabled, 'bank_name', m.bank_name)) FROM payment_methods m WHERE m.profile_id = p.id) AS payment_methods_json FROM public_profiles p WHERE ";
+
+function mapProfileWithPayments(row: ProfileRow | null, mediaUrlForKey: (storageKey: string) => string): ProfileRecord | null {
+  if (!row) return null;
+  const profile = mapProfile(row);
+  const methods = parseJsonArray<PaymentMethodRow>(row.payment_methods_json)
+    .sort((a, b) => (PAYMENT_METHOD_ORDER[a.method] ?? 4) - (PAYMENT_METHOD_ORDER[b.method] ?? 4));
+  return { ...profile, receivePayments: { enabled: row.receive_payments_enabled === 1, methods: methods.map((item) => ({ method: item.method as NonNullable<ProfileRecord["receivePayments"]>["methods"][number]["method"], storageKey: item.storage_key, imageUrl: mediaUrlForKey(item.storage_key), enabled: item.enabled === 1, ...(item.bank_name ? { bankName: item.bank_name } : {}), })), }, };
+}
+
+async function readProfile(column: "slug" | "card_id" | "id", value: string, database?: D1Database | null): Promise<ProfileRecord | null> {
+  const row = await requireDatabase(database).prepare(`${PROFILE_WITH_PAYMENTS_SQL}p.${column} = ?1`).bind(value).first<ProfileRow>();
+  if (!row) return null;
   const { mediaUrlForKey } = await import("@/lib/storage/r2");
-  return { ...profile, receivePayments: { enabled: row?.receive_payments_enabled === 1, methods: (methods.results ?? []).map((item: any) => ({ method: item.method, storageKey: item.storage_key, imageUrl: mediaUrlForKey(item.storage_key), enabled: item.enabled === 1, ...(item.bank_name ? { bankName: item.bank_name } : {}), })), }, };
+  return mapProfileWithPayments(row, mediaUrlForKey);
 }
 
 export async function getProfileBySlug(slug: string, database?: any): Promise<ProfileRecord | null> {
-  const row = await requireDatabase(database).prepare("SELECT * FROM public_profiles WHERE slug = ?1").bind(slug).first<ProfileRow>();
-  return hydratePayments(row ? mapProfile(row) : null, database);
+  return readProfile("slug", slug, database);
 }
 
 export async function getProfileByCardId(cardId: string, database?: any): Promise<ProfileRecord | null> {
-  const row = await requireDatabase(database).prepare("SELECT * FROM public_profiles WHERE card_id = ?1").bind(cardId).first<ProfileRow>();
-  return hydratePayments(row ? mapProfile(row) : null, database);
+  return readProfile("card_id", cardId, database);
 }
 
 export async function getProfileById(id: string, database?: any): Promise<ProfileRecord | null> {
-  const row = await requireDatabase(database).prepare("SELECT * FROM public_profiles WHERE id = ?1").bind(id).first<ProfileRow>();
-  return hydratePayments(row ? mapProfile(row) : null, database);
+  return readProfile("id", id, database);
 }
 
 export async function saveProfile(cardId: string, slug: string, input: ProfileFieldsInput, database?: any): Promise<ProfileRecord> {

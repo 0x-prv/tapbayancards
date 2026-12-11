@@ -103,7 +103,10 @@ test("public profile and owner mutations are server-side guarded", () => {
   const publicPage = readFileSync(new URL("../src/app/(public)/card/[slug]/page.tsx", import.meta.url), "utf8");
   assert.match(profileRoute, /requireOwnerRequest/);
   assert.match(profileRoute, /ownerProfileUpdateSchema/);
-  assert.match(publicPage, /card\.status !== "active"/);
+  // The page and its metadata both read through the shared loader, which hides inactive cards.
+  const profileLoader = readFileSync(new URL("../src/lib/public-profile-page.ts", import.meta.url), "utf8");
+  assert.match(publicPage, /loadPublicProfileMetadata\(slug\)/);
+  assert.match(profileLoader, /card\.status !== "active"/);
 });
 
 test("activation atomically creates exactly one owner, profile, and persistent session under repeated concurrent submissions", async () => {

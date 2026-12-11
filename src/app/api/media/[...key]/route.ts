@@ -17,9 +17,14 @@ export async function GET(_request: any, context: any) {
     const responseHeaders = parsed?.kind === "payment-qr" || parsed?.kind === "gallery" ? { ...MEDIA_HEADERS, ...NO_STORE_HEADERS } : MEDIA_HEADERS;
     if (!parsed || parsed.kind === "resume") return new NextResponse(null, { status: 404, headers: responseHeaders });
     try {
-        const card = await getCardById(parsed.cardId);
+        // Every lookup this request needs that depends only on the key runs in one
+        // parallel D1 round trip; the access checks below are unchanged.
+        const [card, profile, galleryPhoto] = await Promise.all([
+            getCardById(parsed.cardId),
+            getProfileByCardId(parsed.cardId),
+            parsed.kind === "gallery" ? getGalleryPhotoByStorageKey(storageKey) : Promise.resolve(null),
+        ]);
         if (!card || card.status !== "active") return new NextResponse(null, { status: 404, headers: responseHeaders });
-        const profile = await getProfileByCardId(parsed.cardId);
         if (!profile) return new NextResponse(null, { status: 404, headers: responseHeaders });
         if (parsed.kind === "payment-qr") {
             const publiclyEnabled = isPaymentQrPubliclyEnabled(profile.receivePayments, storageKey);
@@ -41,7 +46,7 @@ export async function GET(_request: any, context: any) {
         // answer from their own branch and are never cached; an owner-only read
         // is additionally marked private and varied on the session cookie.
         if (parsed.kind === "gallery") {
-            const photo = await getGalleryPhotoByStorageKey(storageKey);
+            const photo = galleryPhoto;
             const staged = !photo && await getStagedGalleryMedia(profile.cardId, storageKey);
             const publicAccess = Boolean(photo && photo.cardId === profile.cardId && isProfileSectionEnabled(profile, "gallery"));
             if (!publicAccess) {

@@ -63,6 +63,7 @@ test("deployed OpenNext worker sends security headers on pages, APIs, redirects,
   const publicFile = await fetch(`${origin}/manifest.webmanifest`);
   assert.equal(publicFile.status, 200);
   assertSecurityHeaders(publicFile, "public file (rerun npx opennextjs-cloudflare build if this is missing)");
+  assert.doesNotMatch(publicFile.headers.get("Cache-Control") ?? "", /immutable/, "public files can change under the same name");
 
   const staticDir = new URL("../.open-next/assets/_next/static/chunks/", import.meta.url);
   const chunk = readdirSync(staticDir).find((name) => name.endsWith(".js"));
@@ -70,6 +71,7 @@ test("deployed OpenNext worker sends security headers on pages, APIs, redirects,
   const script = await fetch(`${origin}/_next/static/chunks/${chunk}`);
   assert.equal(script.status, 200);
   assertSecurityHeaders(script, "Next static chunk");
+  assert.equal(script.headers.get("Cache-Control"), "public, max-age=31536000, immutable", "hashed build files are cached for a year");
 
   const headersFile = await fetch(`${origin}/_headers`);
   assert.doesNotMatch(await headersFile.text(), /Content-Security-Policy:/, "the _headers rules file must not be served");

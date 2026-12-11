@@ -60,11 +60,21 @@ test("public/_headers gives static assets the same security headers", () => {
   const file = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
   const rules = file.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
   assert.equal(rules[0], "/*");
-  const parsed = rules.slice(1).map((line) => {
+  const nextRule = rules.findIndex((line, index) => index > 0 && line.startsWith("/"));
+  const parsed = rules.slice(1, nextRule === -1 ? undefined : nextRule).map((line) => {
     const at = line.indexOf(":");
     return { key: line.slice(0, at).trim(), value: line.slice(at + 1).trim() };
   });
   assert.deepEqual(parsed, getSecurityHeaders());
+});
+
+test("public/_headers lets browsers keep hashed Next build files for a year", () => {
+  const file = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+  const rules = file.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
+  const at = rules.indexOf("/_next/static/*");
+  assert.ok(at > 0, "the /_next/static/* rule must follow the site-wide rule");
+  assert.deepEqual(rules.slice(at + 1), ["  Cache-Control: public, max-age=31536000, immutable"]);
+  assert.equal(rules.filter((line) => line.startsWith("/")).length, 2, "no other path rules, so public files keep revalidating");
 });
 
 // The end-to-end check against the real OpenNext worker lives in
