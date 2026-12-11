@@ -71,7 +71,7 @@ test("public profiles use circular social links and keep portfolio controls acce
   const css = source("../src/styles/themes.css");
   assert.match(social, /<SocialIconLinks/);
   assert.match(socialIcons, /normalizeSocialUrl/);
-  assert.match(socialIcons, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(socialIcons, /isWebSocialUrl\(destination\) \? \{ target: "_blank", rel: "noopener noreferrer" \}/);
   assert.match(css, /\.profile-social-icon-link[^\{]*\{[^}]*border-radius:\s*50%/);
   assert.match(marquee, /react-icons\/fa6/);
   assert.match(marquee, /aria-hidden="true" inert/);

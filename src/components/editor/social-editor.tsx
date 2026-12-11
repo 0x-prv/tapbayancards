@@ -1,7 +1,7 @@
 "use client";
 import { Globe, Send } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
-import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiWhatsapp, SiX } from "react-icons/si";
+import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiViber, SiWhatsapp, SiX } from "react-icons/si";
 import type { FieldErrors, ProfileDraft } from "@/components/owner/owner-types";
 import { normalizeSocialUrl, SOCIAL_PLATFORM_META, type SocialPlatform } from "@/types/social";
 const socialIcons = {
@@ -13,6 +13,7 @@ const socialIcons = {
     website: Globe,
     discord: SiDiscord,
     whatsapp: SiWhatsapp,
+    viber: SiViber,
     threads: SiThreads,
     x: SiX,
     telegram: SiTelegram,

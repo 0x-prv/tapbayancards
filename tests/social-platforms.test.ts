@@ -50,7 +50,7 @@ test("public social icons stay conditional, accessible, circular, centered, and 
   const css = source("../src/styles/themes.css");
   assert.match(icons, /if \(!links\.length\) return null/);
   assert.match(icons, /aria-label=\{`Open \$\{label\} for \$\{profileName\}`\}/);
-  assert.match(icons, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(icons, /isWebSocialUrl\(destination\) \? \{ target: "_blank", rel: "noopener noreferrer" \}/);
   assert.match(css, /\.profile-social-icons \{[^}]*flex-wrap: wrap; justify-content: center/);
   assert.match(css, /\.profile-social-icon-link \{ display: grid; width: 48px; height: 48px/);
 });

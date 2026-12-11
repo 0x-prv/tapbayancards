@@ -7,6 +7,7 @@ export const SOCIAL_PLATFORMS = [
   "website",
   "discord",
   "whatsapp",
+  "viber",
   "threads",
   "x",
   "telegram",
@@ -39,6 +40,7 @@ export const SOCIAL_PLATFORM_META: Record<SocialPlatform, SocialPlatformMeta> = 
   website: { label: "Website", placeholder: "https://yourwebsite.com" },
   discord: { label: "Discord", placeholder: "https://discord.com/users/… or https://discord.gg/…" },
   whatsapp: { label: "WhatsApp", placeholder: "+639171234567 or https://wa.me/639171234567" },
+  viber: { label: "Viber", placeholder: "09171234567 or +639171234567" },
   threads: { label: "Threads", placeholder: "@username or https://threads.net/@username" },
   x: { label: "X (Twitter)", placeholder: "@username or https://x.com/username" },
   telegram: { label: "Telegram", placeholder: "@username or https://t.me/username" },
@@ -57,6 +59,21 @@ function parseHttpUrl(input: string): URL | null {
   }
 }
 
+/**
+ * Viber has no web chat, so its link is the app's own deep link. The number is
+ * kept in international form; a Philippine mobile number typed the local way
+ * (09XXXXXXXXX) is read as +63.
+ */
+function viberNumber(input: string): string | null {
+  const digits = input.replace(/\D/g, "");
+  const international = !input.trim().startsWith("+") && /^09\d{9}$/.test(digits) ? `63${digits.slice(1)}` : digits;
+  return /^[1-9]\d{7,14}$/.test(international) ? international : null;
+}
+
+function viberChatLink(phone: string): string {
+  return `viber://chat?number=%2B${phone}`;
+}
+
 function isHost(url: URL, hosts: readonly string[]): boolean {
   return hosts.includes(url.hostname.toLowerCase());
 }
@@ -72,6 +89,22 @@ export function normalizeSocialUrl(platform: SocialPlatform, input: string): str
   if (platform === "whatsapp" && /^\+?[\d\s().-]+$/.test(value)) {
     const phone = value.replace(/\D/g, "");
     return /^[1-9]\d{7,14}$/.test(phone) ? `https://wa.me/${phone}` : null;
+  }
+
+  if (platform === "viber") {
+    if (/^\+?[\d\s().-]+$/.test(value)) {
+      const phone = viberNumber(value);
+      return phone ? viberChatLink(phone) : null;
+    }
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "viber:" || !["chat", "add"].includes(url.hostname.toLowerCase()) || !["", "/"].includes(url.pathname) || url.username || url.password || url.port || url.hash) return null;
+      const number = url.searchParams.get("number") ?? "";
+      const phone = /^\+?\d+$/.test(number) ? viberNumber(number) : null;
+      return phone ? viberChatLink(phone) : null;
+    } catch {
+      return null;
+    }
   }
 
   if (["threads", "x", "telegram"].includes(platform) && /^@?[A-Za-z0-9_.]{1,30}$/.test(value)) {
@@ -133,6 +166,11 @@ export function normalizeSocialUrl(platform: SocialPlatform, input: string): str
   return url.href;
 }
 
+/** True when the destination is a web page; false for app links such as Viber's. */
+export function isWebSocialUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url);
+}
+
 /** Returns an owner-facing message when the value is not a usable link, otherwise undefined. */
 export function validateSocialUrl(platform: SocialPlatform, input: string): string | undefined {
   if (!input.trim()) return "Enter a link or username in a supported format.";
@@ -140,6 +178,7 @@ export function validateSocialUrl(platform: SocialPlatform, input: string): stri
     if (!parseHttpUrl(input.trim()) && ["facebook", "instagram", "tiktok", "linkedin", "youtube", "website"].includes(platform)) {
       return "Enter a valid URL, including https://.";
     }
+    if (platform === "viber") return "Enter your Viber number, like 09171234567 or +639171234567.";
     return `Enter a valid ${SOCIAL_PLATFORM_META[platform].label} link.`;
   }
   return undefined;

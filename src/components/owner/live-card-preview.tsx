@@ -4,7 +4,7 @@
 
 import { CalendarDays, Download, Globe, Mail, MessageCircle, Phone, Scissors } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
-import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiWhatsapp, SiX } from "react-icons/si";
+import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiViber, SiWhatsapp, SiX } from "react-icons/si";
 import type { IconType } from "react-icons";
 import { getIndustryTheme, getThemeVariables } from "@/lib/themes";
 import type { ProfileDraft } from "@/components/owner/owner-types";
@@ -14,7 +14,7 @@ import { SOCIAL_PLATFORMS, SOCIAL_PLATFORM_META, type SocialPlatform } from "@/t
 const socialLabels: Record<SocialPlatform, string> = Object.fromEntries(
   SOCIAL_PLATFORMS.map((platform) => [platform, SOCIAL_PLATFORM_META[platform].label]),
 ) as Record<SocialPlatform, string>;
-const socialIcons: Record<SocialPlatform, IconType> = { facebook: FaFacebookF, instagram: FaInstagram, tiktok: FaTiktok, linkedin: FaLinkedinIn, youtube: FaYoutube, website: Globe, discord: SiDiscord, whatsapp: SiWhatsapp, threads: SiThreads, x: SiX, telegram: SiTelegram, spotify: SiSpotify };
+const socialIcons: Record<SocialPlatform, IconType> = { facebook: FaFacebookF, instagram: FaInstagram, tiktok: FaTiktok, linkedin: FaLinkedinIn, youtube: FaYoutube, website: Globe, discord: SiDiscord, whatsapp: SiWhatsapp, viber: SiViber, threads: SiThreads, x: SiX, telegram: SiTelegram, spotify: SiSpotify };
 
 type LiveCardPreviewProps = { draft: ProfileDraft; profilePhotoUrl?: string | null };
 

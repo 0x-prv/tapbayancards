@@ -1,10 +1,10 @@
 import { Globe } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
-import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiWhatsapp, SiX } from "react-icons/si";
+import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiViber, SiWhatsapp, SiX } from "react-icons/si";
 import type { IconType } from "react-icons";
-import { normalizeSocialUrl, SOCIAL_PLATFORM_META, type SocialLink, type SocialPlatform } from "@/types/social";
+import { isWebSocialUrl, normalizeSocialUrl, SOCIAL_PLATFORM_META, type SocialLink, type SocialPlatform } from "@/types/social";
 
-const socialIcons: Record<SocialPlatform, IconType | typeof Globe> = { facebook: FaFacebookF, instagram: FaInstagram, tiktok: FaTiktok, linkedin: FaLinkedinIn, youtube: FaYoutube, website: Globe, discord: SiDiscord, whatsapp: SiWhatsapp, threads: SiThreads, x: SiX, telegram: SiTelegram, spotify: SiSpotify, };
+const socialIcons: Record<SocialPlatform, IconType | typeof Globe> = { facebook: FaFacebookF, instagram: FaInstagram, tiktok: FaTiktok, linkedin: FaLinkedinIn, youtube: FaYoutube, website: Globe, discord: SiDiscord, whatsapp: SiWhatsapp, viber: SiViber, threads: SiThreads, x: SiX, telegram: SiTelegram, spotify: SiSpotify, };
 
 export function getVisibleSocialLinks(socials: SocialLink[]): SocialLink[] {
   const platforms = new Set<SocialPlatform>();
@@ -32,7 +32,8 @@ export function SocialIconLinks({ socials, profileName, interactive = true }: { 
         return (
           <li key={platform}>
             {interactive ? (
-              <a className="profile-social-icon-link" href={destination} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} for ${profileName}`}>
+              // App links (Viber) open the installed app in place; a new tab would be left blank.
+              <a className="profile-social-icon-link" href={destination} {...(isWebSocialUrl(destination) ? { target: "_blank", rel: "noopener noreferrer" } : {})} aria-label={`Open ${label} for ${profileName}`}>
                 <Icon aria-hidden="true" size={19} />
               </a>
             ) : (

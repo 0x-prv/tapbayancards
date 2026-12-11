@@ -3,9 +3,9 @@
 import { Globe } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
-import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiWhatsapp, SiX } from "react-icons/si";
+import { SiDiscord, SiSpotify, SiTelegram, SiThreads, SiViber, SiWhatsapp, SiX } from "react-icons/si";
 import type { IconType } from "react-icons";
-import type { SocialPlatform } from "@/types/social";
+import { isWebSocialUrl, type SocialPlatform } from "@/types/social";
 import { didSocialPointerSwipe, normalizeSocialMarqueeScrollOffset } from "@/lib/social-marquee";
 
 const socialMeta: Record<SocialPlatform, { label: string; Icon: IconType | typeof Globe }> = {
@@ -17,6 +17,7 @@ const socialMeta: Record<SocialPlatform, { label: string; Icon: IconType | typeo
   website: { label: "Website", Icon: Globe },
   discord: { label: "Discord", Icon: SiDiscord },
   whatsapp: { label: "WhatsApp", Icon: SiWhatsapp },
+  viber: { label: "Viber", Icon: SiViber },
   threads: { label: "Threads", Icon: SiThreads },
   x: { label: "X (Twitter)", Icon: SiX },
   telegram: { label: "Telegram", Icon: SiTelegram },
@@ -91,7 +92,7 @@ export function SocialMarquee({ links, profileName }: { links: SocialMarqueeLink
   const cards = (clone = false): ReactNode => links.map((social, index) => {
     const { label, Icon } = socialMeta[social.platform];
     return (
-      <a key={`${social.platform}-${index}`} href={social.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} for ${profileName}`} tabIndex={clone ? -1 : 0} className="profile-social-link">
+      <a key={`${social.platform}-${index}`} href={social.url} {...(isWebSocialUrl(social.url) ? { target: "_blank", rel: "noopener noreferrer" } : {})} aria-label={`Open ${label} for ${profileName}`} tabIndex={clone ? -1 : 0} className="profile-social-link">
         <span className={`profile-social-mark profile-social-mark--${social.platform}`}><Icon aria-hidden="true" size={19} /></span>
         <span className="profile-social-label">{label}</span>
       </a>

@@ -175,7 +175,7 @@ test("profile and portfolio add/edit/delete/reorder commit together and preserve
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM staged_portfolio_media").get()?.count, 0);
 });
 
-test("project saves accept all 12 editor socials, including empty disabled entries", async () => {
+test("project saves accept every editor social, including empty disabled entries", async () => {
   const { sqlite, database } = makeDatabase();
   sqlite.prepare("INSERT INTO staged_portfolio_media (storage_key, card_id) VALUES (?, ?)").run("profiles/card-1/portfolio/url-image.webp", "card-1");
   const { SOCIAL_PLATFORMS } = await import("../src/types/social.ts");
@@ -185,9 +185,9 @@ test("project saves accept all 12 editor socials, including empty disabled entri
   const result = await saveOwnerProfile("card-1", profileInput("URL project"), socials as never, "owner-session", database, { portfolio: project, expectedUpdatedAt: "2020-01-01T00:00:00.000Z" });
   assert.equal(result.portfolio[0].externalUrl, "https://example.com/project");
   assert.equal(result.portfolio[0].images[0].storageKey, "profiles/card-1/portfolio/url-image.webp");
-  assert.equal(result.socialLinks.length, 12);
+  assert.equal(result.socialLinks.length, SOCIAL_PLATFORMS.length);
   assert.equal(result.socialLinks.find((social) => social.platform === "instagram")?.url, "https://instagram.com/example");
-  assert.equal(result.socialLinks.filter((social) => social.url === "").length, 11);
+  assert.equal(result.socialLinks.filter((social) => social.url === "").length, SOCIAL_PLATFORMS.length - 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM portfolio_project_images").get()?.count, 1);
 });
 
@@ -309,7 +309,7 @@ test("all built-in and custom content sections round-trip through the migration-
   assert.deepEqual(persisted.resume, profile.resume);
   assert.equal(persisted.ctaLabel, "Book a call");
   assert.equal(persisted.ctaUrl, "https://example.com/book");
-  assert.equal(saved.socialLinks.length, 12);
+  assert.equal(saved.socialLinks.length, SOCIAL_PLATFORMS.length);
 
   const publicView = serializeLivePublicProfile({ profile: persisted, socialLinks: saved.socialLinks, portfolio: saved.portfolio });
   assert.deepEqual(publicView.profile.sectionsConfig?.sections.map((section) => section.id), sectionsConfig.sections.filter((section) => section.id !== "gallery" && section.id !== "reviews").map((section) => section.id));

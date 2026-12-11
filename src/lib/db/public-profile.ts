@@ -4,11 +4,11 @@ import { getProfileById, getProfileBySlug } from "./profiles.ts";
 import { listPortfolioProjects } from "./portfolio.ts";
 import { listSocialLinks } from "./social-links.ts";
 import type { ProfileRecord, PortfolioProjectRecord, SocialLinkRecord } from "../../types/database.ts";
-import { isSocialPlatform } from "../../types/social.ts";
+import { isSocialPlatform, normalizeSocialUrl } from "../../types/social.ts";
 import { normalizeProfilePhotoStyle } from "../../types/profile.ts";
 import { isProfessionCoverId, isProfessionCoverMode, normalizeAccentColor } from "../../types/profession-cover.ts";
 import { filterPublicProfileSections } from "@/lib/profile-sections";
-import type { PublicProfile } from "@/types/profile";
+import type { PublicProfile, PublicSocialLink } from "@/types/profile";
 import { PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 import { listPublicGalleryPreview } from "./gallery.ts";
 import { isProfileSectionEnabled } from "@/lib/profile-sections";
@@ -17,8 +17,13 @@ import type { GalleryPreviewPhoto } from "@/types/gallery";
 export type LivePublicProfile = { profile: ProfileRecord; socialLinks: SocialLinkRecord[]; portfolio: PortfolioProjectRecord[]; galleryPreview?: GalleryPreviewPhoto[] };
 
 export function serializeLivePublicProfile(value: LivePublicProfile) {
-  const publicSocialLinks = value.socialLinks.flatMap((link) => {
+  const publicSocialLinks = value.socialLinks.flatMap((link): PublicSocialLink[] => {
     if (!link.enabled || !isSocialPlatform(link.platform)) return [];
+    if (link.platform === "viber") {
+      // Viber is an app link (viber://chat?number=…), not a web page.
+      const url = normalizeSocialUrl("viber", link.url);
+      return url ? [{ platform: link.platform, url, enabled: true }] : [];
+    }
     try {
       const url = new URL(link.url);
       if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname) return [];
