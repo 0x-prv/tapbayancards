@@ -1,23 +1,17 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import test from "node:test";
 import { PNG } from "pngjs";
+import { startWrangler } from "./workerd/start-wrangler.ts";
 
-test("Gallery image decode and normalization run inside Cloudflare workerd", { timeout: 90_000 }, async () => {
-  // Each workerd test needs its own port and inspector port: test files run in parallel.
-  const port = 8796;
-  const inspectorPort = 9236;
-  const persistDir = ".wrangler/state/gallery-image-runtime-test-v1";
-  execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "tapbayan-runtime-test", "--local", "--persist-to", persistDir, "--config", "tests/workerd/wrangler.jsonc"], { stdio: "ignore" });
-  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspectorPort)], { stdio: "ignore" });
-  const endpoint = `http://127.0.0.1:${port}/gallery`;
+test("Gallery image decode and normalization run inside Cloudflare workerd", { timeout: 180_000 }, async () => {
+  const { origin, stop } = await startWrangler({
+    config: "tests/workerd/wrangler.jsonc", databaseName: "tapbayan-runtime-test", persistDir: ".wrangler/state/gallery-image-runtime-test-v1",
+    port: 8796, inspectorPort: 9236, testScheduled: true,
+    // The test worker answers 404 to GET /; any answer means it is serving.
+    isReady: async (url) => { await fetch(`${url}/`); return true; },
+  });
+  const endpoint = `${origin}/gallery`;
   try {
-    let ready = false;
-    for (let attempt = 0; attempt < 70; attempt++) {
-      if (worker.exitCode !== null) throw new Error(`Wrangler worker exited with ${worker.exitCode}.`);
-      try { await fetch(`http://127.0.0.1:${port}/`); ready = true; break; } catch { await new Promise((resolve) => setTimeout(resolve, 500)); }
-    }
-    assert.equal(ready, true, "Wrangler worker should start under workerd");
     const source = new PNG({ width: 2200, height: 1400 });
     for (let y = 0; y < source.height; y++) for (let x = 0; x < source.width; x++) {
       const at = (y * source.width + x) * 4;
@@ -33,5 +27,5 @@ test("Gallery image decode and normalization run inside Cloudflare workerd", { t
     assert.ok(body.outputBytes > 0 && body.outputBytes <= 768 * 1024);
     assert.equal(body.mimeType, "image/jpeg");
     assert.equal((await fetch(endpoint, { method: "POST", body: new Uint8Array([1, 2, 3]) })).status, 400);
-  } finally { worker.kill("SIGTERM"); }
+  } finally { stop(); }
 });

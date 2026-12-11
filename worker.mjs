@@ -1,9 +1,12 @@
 import openNextWorker from "./.open-next/worker.js";
 import { runScheduledCleanup } from "./src/lib/maintenance/scheduled-cleanup.ts";
+import { applySecurityHeaders } from "./src/lib/security/headers.ts";
 
 const tapbayanWorker = {
-  fetch(request, env, ctx) {
-    return openNextWorker.fetch(request, env, ctx);
+  async fetch(request, env, ctx) {
+    // Every page, API route, redirect and error that the worker returns gets the
+    // site-wide security headers. Files served straight from assets use public/_headers.
+    return applySecurityHeaders(await openNextWorker.fetch(request, env, ctx));
   },
   scheduled(controller, env, ctx) {
     ctx.waitUntil(runScheduledCleanup(env.DB, env.MEDIA_BUCKET, new Date(controller.scheduledTime))

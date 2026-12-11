@@ -1,0 +1,9 @@
+# Security headers for files served straight from .open-next/assets (/_next/static, /public).
+# Worker responses get the same headers from applySecurityHeaders in worker.mjs.
+# Keep in sync with src/lib/security/headers.ts; tests/security-headers.test.ts checks it.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

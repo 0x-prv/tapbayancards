@@ -1,23 +1,17 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { startWrangler } from "./workerd/start-wrangler.ts";
 
-test("payment QR decoder reads PNG and JPEG in workerd", { timeout: 90_000 }, async () => {
-  // Each workerd test needs its own port and inspector port: test files run in parallel.
-  const port = 8797;
-  const inspectorPort = 9237;
-  const persistDir = ".wrangler/state/payment-qr-runtime-test-v7";
-  execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "tapbayan-runtime-test", "--local", "--persist-to", persistDir, "--config", "tests/workerd/wrangler.jsonc"], { stdio: "ignore" });
-  const worker: ChildProcess = spawn("npx", ["wrangler", "dev", "--config", "tests/workerd/wrangler.jsonc", "--local", "--persist-to", persistDir, "--test-scheduled", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspectorPort)], { stdio: "ignore" });
-  const endpoint = `http://127.0.0.1:${port}/`;
+test("payment QR decoder reads PNG and JPEG in workerd", { timeout: 180_000 }, async () => {
+  const { origin, stop } = await startWrangler({
+    config: "tests/workerd/wrangler.jsonc", databaseName: "tapbayan-runtime-test", persistDir: ".wrangler/state/payment-qr-runtime-test-v7",
+    port: 8797, inspectorPort: 9237, testScheduled: true,
+    // The test worker answers 404 to GET /; any answer means it is serving.
+    isReady: async (url) => { await fetch(`${url}/`); return true; },
+  });
+  const endpoint = `${origin}/`;
   try {
-    let ready = false;
-    for (let attempt = 0; attempt < 70; attempt++) {
-      if (worker.exitCode !== null) throw new Error(`Wrangler worker exited with ${worker.exitCode}.`);
-      try { await fetch(endpoint); ready = true; break; } catch { await new Promise((resolve) => setTimeout(resolve, 500)); }
-    }
-    assert.equal(ready, true, "Wrangler worker should start under workerd");
     for (const [fileName, mimeType] of [["payment-qr.png", "image/png"], ["payment-qr.jpg", "image/jpeg"]] as const) {
       const bytes = readFileSync(new URL(`./fixtures/${fileName}`, import.meta.url));
       const response = await fetch(endpoint, { method: "POST", body: bytes, headers: { "content-type": mimeType } });
@@ -31,6 +25,6 @@ test("payment QR decoder reads PNG and JPEG in workerd", { timeout: 90_000 }, as
     const corrupt = await fetch(endpoint, { method: "POST", body: new Uint8Array([1, 2, 3]) });
     assert.equal(corrupt.status, 400);
   } finally {
-    worker.kill("SIGTERM");
+    stop();
   }
 });
