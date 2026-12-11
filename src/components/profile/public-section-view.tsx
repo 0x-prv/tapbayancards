@@ -4,8 +4,10 @@ import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { ProfileSectionContent } from "@/components/profile/profile-section-content";
 import { ProfileSectionIconView } from "@/components/profile/profile-section-navigation";
 import { PublicProfileView } from "@/components/profile/public-profile-view";
+import { getProfileIdentityLines } from "@/types/profile-identity";
 export function PublicSectionView({ profile, section, isOwner }: any) {
     const backHref = `/card/${encodeURIComponent(profile.slug)}`;
+    const identityLine = getProfileIdentityLines(profile)[0]?.value;
     return <PublicProfileView isOwner={isOwner} slug={profile.slug} title={profile.name} appearanceMode={profile.appearanceMode === "dark" ? "dark" : "light"}>
       <div className="public-profile-content public-section-page-content">
         <Link className="profile-back-link" href={backHref}>
@@ -16,7 +18,7 @@ export function PublicSectionView({ profile, section, isOwner }: any) {
           <ProfilePhoto name={profile.name} imageUrl={profile.profileImageUrl} adjustment={profile.profileImageAdjustment} shape={profile.profilePhotoShape} softFade={profile.profilePhotoSoftFade} />
           <div>
             <p className="section-profile-reference-name">{profile.name}</p>
-            {profile.title.trim() ? <p className="section-profile-reference-title">{profile.title}</p> : null}
+            {identityLine ? <p className="section-profile-reference-title">{identityLine}</p> : null}
           </div>
         </div>
         <header className="public-section-heading-row">

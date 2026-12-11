@@ -11,6 +11,7 @@ import { ProfileSectionContent } from "@/components/profile/profile-section-cont
 import { SaveContact } from "@/components/profile/save-contact";
 import { LegacySectionHashRedirect } from "@/components/profile/legacy-section-hash-redirect";
 import { getContactActionDestinations } from "@/lib/profile-actions";
+import { getProfileIdentityLines } from "@/types/profile-identity";
 import { filterPublicProfileSections, getProfileNavigationSections, isProfileSectionEnabled, matchesOwnerCard } from "@/lib/profile-sections";
 import { loadPublicProfilePage } from "@/lib/public-profile-page";
 import { getCardBySlug } from "@/lib/db/cards";
@@ -32,14 +33,15 @@ export async function generateMetadata({ params }: any) {
     if (!profile || !card || card.status !== "active" || card.id !== profile.cardId) return { title: "Digital Business Card", description: "Digital business card profile.", robots: { index: false, follow: false } };
     const description = (isProfileSectionEnabled(profile, "about-me") ? profile.bio : "") || "Professional profile and portfolio.";
     const canonical = new URL(`/card/${encodeURIComponent(slug)}`, process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").toString();
+    const pageTitle = [profile.name.trim(), getProfileIdentityLines(profile).at(-1)?.value].filter(Boolean).join(" | ") || "Digital Business Card";
     return {
-        title: `${profile.name} | ${profile.business}`,
+        title: pageTitle,
         description,
         alternates: { canonical },
         openGraph: {
             type: "profile",
             url: canonical,
-            title: `${profile.name} | ${profile.business}`,
+            title: pageTitle,
             description
         }
     };

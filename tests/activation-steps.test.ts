@@ -46,7 +46,8 @@ function draft(overrides: Partial<ProfileDraft> = {}): ProfileDraft {
 
 test("activation navigation stops at the first invalid step", () => {
   assert.equal(getFirstInvalidStep(draft(), false), 1);
-  assert.equal(getFirstInvalidStep(draft({ name: "" }), true), 2);
+  // Full name, profession and company are optional, so a blank name no longer stops step 2.
+  assert.equal(getFirstInvalidStep(draft({ name: "", title: "", business: "" }), true), 4);
   assert.equal(getFirstInvalidStep(draft({ email: "" }), true), 3);
   assert.equal(getFirstInvalidStep(draft(), true), 4);
 });

@@ -1,9 +1,12 @@
+import { normalizeProfileIdentity, type ProfileIdentity } from "../types/profile-identity.ts";
+
 export type VCardProfile = {
   name: string;
   business: string;
   title: string;
   phone: string;
   email: string;
+  identity?: Partial<ProfileIdentity> | null;
 };
 
 function escapeVCardValue(value: string): string {
@@ -30,18 +33,42 @@ export function sanitizeVCardFilename(name: string): string {
   return `${slug || "tapbayan-contact"}.vcf`;
 }
 
-export function buildVCardDataUrl(profile: VCardProfile): string {
+/**
+ * The contact's name always comes from the owner's Full Name and nothing else.
+ *
+ * Contacts apps show ORG as the contact's name when FN/N are blank, so ORG is
+ * only written when there is a Full Name to show instead. Without one, the
+ * organization is kept as a NOTE line so it is still saved but never becomes
+ * the contact's name. Professional profiles use Company / Business as ORG;
+ * student profiles use School / University, with the student status and
+ * course as TITLE. The other profile type's stored values are never included.
+ */
+export function buildVCardLines(profile: VCardProfile): string[] {
+  const fullName = profile.name.trim();
+  const identity = normalizeProfileIdentity(profile.identity);
+  const organization = identity.profileType === "student" ? identity.school : profile.business.trim();
+  const organizationLabel = identity.profileType === "student" ? "School / University" : "Company / Business";
+  const title = identity.profileType === "student"
+    ? [identity.studentStatus, identity.course].filter(Boolean).join(", ")
+    : profile.title.trim();
+
   const lines = [
     "BEGIN:VCARD",
     "VERSION:3.0",
-    `FN:${escapeVCardValue(profile.name)}`,
-    `ORG:${escapeVCardValue(profile.business)}`,
-    `TITLE:${escapeVCardValue(profile.title)}`,
+    // N carries the whole Full Name as the given name: splitting names such as
+    // "Maria dela Cruz" into family/given parts guesses wrong too often.
+    `N:;${escapeVCardValue(fullName)};;;`,
+    `FN:${escapeVCardValue(fullName)}`,
   ];
-
+  if (organization && fullName) lines.push(`ORG:${escapeVCardValue(organization)}`);
+  if (title) lines.push(`TITLE:${escapeVCardValue(title)}`);
   if (profile.phone.trim()) lines.push(`TEL;TYPE=CELL:${escapeVCardValue(profile.phone.trim())}`);
   if (profile.email.trim()) lines.push(`EMAIL:${escapeVCardValue(profile.email.trim())}`);
+  if (organization && !fullName) lines.push(`NOTE:${escapeVCardValue(`${organizationLabel}: ${organization}`)}`);
   lines.push("END:VCARD");
+  return lines;
+}
 
-  return `data:text/vcard;charset=utf-8,${encodeURIComponent(lines.join("\r\n"))}`;
+export function buildVCardDataUrl(profile: VCardProfile): string {
+  return `data:text/vcard;charset=utf-8,${encodeURIComponent(buildVCardLines(profile).join("\r\n"))}`;
 }

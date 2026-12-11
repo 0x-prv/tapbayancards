@@ -50,6 +50,7 @@ export async function loadPublicProfilePage(slug: string, options: { includeProj
       name: profile.name,
       title: profile.title,
       business: profile.business,
+      identity: profile.identity,
       bio: profile.bio,
       phone: profile.phone,
       email: profile.email,

@@ -1,6 +1,7 @@
 import type { ImageAdjustment } from "./image-adjustment.ts";
 import type { ProfessionCoverSettings } from "./profession-cover.ts";
 import type { ProfileSectionsConfig, ProfileSectionContent } from "./profile-sections.ts";
+import type { ProfileIdentity } from "./profile-identity.ts";
 import type {
   AppearanceMode,
   ProfileBusinessLink,
@@ -87,6 +88,8 @@ export type ProfileRecord = {
   name: string;
   title: string;
   business: string;
+  /** Read from section_content_json; absent on records built outside the database layer. */
+  identity?: ProfileIdentity;
   bio: string;
   phone: string;
   email: string;

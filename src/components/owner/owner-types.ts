@@ -1,6 +1,7 @@
 import { clonePortfolioItem } from "../../types/portfolio.ts";
 import { DEFAULT_PROFILE_PHOTO_STYLE } from "@/types/profile";
 import { DEFAULT_IMAGE_ADJUSTMENT } from "@/types/image-adjustment";
+import { normalizeProfileIdentity } from "@/types/profile-identity";
 import { createDefaultSectionConfig, createEmptySectionContent } from "@/types/profile-sections";
 import { profileSectionContentSchema } from "@/lib/validation/profile-sections";
 import { portfolioProjectSchema } from "@/lib/validation/upload";
@@ -162,6 +163,7 @@ export function toProfileDraft(profile: PublicProfile, gallery: GalleryAlbumDraf
             customSections: profile.sectionContent.customSections.map((item: any) => ({ ...item, links: item.links.map((link: any) => ({ ...link })) }))
         } : createEmptySectionContent(),
         ctaEnabled: Boolean(profile.cta),
+        identity: normalizeProfileIdentity(profile.identity),
         skills: profile.skills ?? [],
         certifications: profile.certifications ?? [],
         businessName: profile.businessName ?? "",
@@ -192,9 +194,6 @@ export function validateUrl(value: string): string | undefined {
 }
 export function validateDraft(draft: ProfileDraft): FieldErrors {
     const errors: FieldErrors = {};
-    if (!draft.name.trim()) errors.name = "Add your full name.";
-    if (!draft.title.trim()) errors.title = "Add your job title.";
-    if (!draft.business.trim()) errors.business = "Add your business name.";
     if (!draft.phone.trim()) errors.phone = "Add a phone number.";
     if (!draft.email.trim() || !/^\S+@\S+\.\S+$/.test(draft.email)) {
         errors.email = "Enter a valid email address.";

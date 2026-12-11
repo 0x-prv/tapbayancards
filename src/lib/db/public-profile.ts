@@ -29,7 +29,7 @@ export function serializeLivePublicProfile(value: LivePublicProfile) {
   });
 
   const publicProfile = filterPublicProfileSections({
-    slug: value.profile.slug, name: value.profile.name, title: value.profile.title, business: value.profile.business, bio: value.profile.bio,
+    slug: value.profile.slug, name: value.profile.name, title: value.profile.title, business: value.profile.business, identity: value.profile.identity, bio: value.profile.bio,
     phone: value.profile.phone, email: value.profile.email, industry: value.profile.industry as PublicProfile["industry"],
     profileImageUrl: value.profile.profileImageUrl ?? undefined, profileImageAdjustment: value.profile.profileImageAdjustment, profilePhotoStyle: normalizeProfilePhotoStyle(value.profile.profilePhotoStyle), profilePhotoShape: value.profile.profilePhotoShape, profilePhotoSoftFade: value.profile.profilePhotoSoftFade,
     coverImageUrl: value.profile.coverImageUrl ?? undefined, coverImageAdjustment: value.profile.coverImageAdjustment, professionCover: value.profile.professionCover,
@@ -57,6 +57,7 @@ export function serializeLivePublicProfile(value: LivePublicProfile) {
       name: publicProfile.name,
       title: publicProfile.title,
       business: publicProfile.business,
+      identity: publicProfile.identity,
       bio: publicProfile.bio,
       phone: publicProfile.phone,
       email: publicProfile.email,

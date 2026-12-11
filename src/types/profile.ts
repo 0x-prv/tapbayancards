@@ -4,6 +4,7 @@ import type { ImageAdjustment } from "./image-adjustment.ts";
 import type { ProfessionCoverSettings } from "./profession-cover.ts";
 import type { ProfileSectionsConfig, ProfileSectionContent } from "./profile-sections.ts";
 import type { GalleryPreviewPhoto } from "./gallery.ts";
+import type { ProfileIdentity } from "./profile-identity.ts";
 
 // ---------- Enumerations ----------
 
@@ -193,6 +194,8 @@ export interface PublicProfile {
   name: string;
   title: string;
   business: string;
+  /** Professional or student identity; absent on legacy data means professional. */
+  identity?: ProfileIdentity | null;
   bio: string;
   phone: string;
   email: string;

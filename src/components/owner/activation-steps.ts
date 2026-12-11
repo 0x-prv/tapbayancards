@@ -43,11 +43,8 @@ export function validateActivationStep(
   }
 
   if (step === 2) {
-    const errors: ActivationFieldErrors = {};
-    if (!draft.name.trim()) errors.name = "Add your full name.";
-    if (!draft.title.trim()) errors.title = "Add your profession or job title.";
-    if (!draft.business.trim()) errors.business = "Add your company or business name.";
-    return errors;
+    // Full name, profession and company are all optional.
+    return {};
   }
 
   if (step === 3) {

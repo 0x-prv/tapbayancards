@@ -300,10 +300,10 @@ function IdentityStep({ headingRef, draft, errors, onChange, onMediaPreviewChang
       <StepHeading headingRef={headingRef} title="Start with the essentials" description="These details make the first view of your profile clear and recognizable." />
       <div className="surface-card mt-6 space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextField id="activation-name" label="Full name" value={draft.name} placeholder="Your name" autoComplete="name" required error={errors.name} onChange={(event: any) => onChange("name", event.target.value)} />
-          <TextField id="activation-title" label="Profession or job title" value={draft.title} placeholder="What you do" autoComplete="organization-title" required error={errors.title} onChange={(event: any) => onChange("title", event.target.value)} />
+          <TextField id="activation-name" label="Full name" value={draft.name} placeholder="Your name" autoComplete="name" optional error={errors.name} onChange={(event: any) => onChange("name", event.target.value)} />
+          <TextField id="activation-title" label="Profession or job title" value={draft.title} placeholder="What you do" autoComplete="organization-title" optional error={errors.title} onChange={(event: any) => onChange("title", event.target.value)} />
         </div>
-        <TextField id="activation-business" label="Company or business" value={draft.business} placeholder="Where you work" autoComplete="organization" required error={errors.business} onChange={(event: any) => onChange("business", event.target.value)} />
+        <TextField id="activation-business" label="Company or business" value={draft.business} placeholder="Where you work" autoComplete="organization" optional error={errors.business} onChange={(event: any) => onChange("business", event.target.value)} />
         <div className="form-group">
           <label htmlFor="activation-bio" className="form-label">Short bio 
             <span className="font-normal text-text-muted">Optional</span>

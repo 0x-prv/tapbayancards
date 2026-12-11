@@ -5,6 +5,7 @@ import { imageAdjustmentSchema } from "@/lib/validation/image-adjustment";
 import { PROFILE_PHOTO_STYLES, DEFAULT_PROFILE_PHOTO_STYLE } from "@/types/profile";
 import { PROFESSION_COVER_IDS, PROFESSION_COVER_MODES } from "@/types/profession-cover";
 import { profileSectionContentSchema, profileSectionsConfigSchema } from "@/lib/validation/profile-sections";
+import { PROFILE_IDENTITY_LIMITS, PROFILE_TYPES } from "@/types/profile-identity";
 import { PAYMENT_METHODS, PROFILE_STATUS_DURATIONS, PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 export const receivePaymentsSchema = z.object({
     enabled: z.boolean(),
@@ -78,10 +79,19 @@ function isPublicHttpUrl(value: string): boolean {
         return false;
     }
 }
+/** Professional or student identity. Every text field is optional; both sets are stored so switching types loses nothing. */
+export const profileIdentitySchema = z.object({
+    profileType: z.enum(PROFILE_TYPES).default("professional"),
+    studentStatus: z.string().trim().max(PROFILE_IDENTITY_LIMITS.studentStatus).default(""),
+    school: z.string().trim().max(PROFILE_IDENTITY_LIMITS.school).default(""),
+    course: z.string().trim().max(PROFILE_IDENTITY_LIMITS.course).default("")
+}).strict();
 export const profileFieldsSchema = z.object({
-    name: z.string().trim().min(1).max(120),
-    title: z.string().trim().min(1).max(160),
-    business: z.string().trim().min(1).max(160),
+    // Identity fields are optional: an owner can save with any of them blank.
+    name: z.string().trim().max(120).default(""),
+    title: z.string().trim().max(160).default(""),
+    business: z.string().trim().max(160).default(""),
+    identity: profileIdentitySchema.optional(),
     bio: z.string().trim().max(2000),
     industry: industryIdSchema,
     profileImageUrl: profileMediaUrlSchema.nullable().optional(),
@@ -118,6 +128,7 @@ export const profileFieldsSchema = z.object({
 });
 export const publicSlugSchema = z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
+export type ProfileIdentityInput = z.infer<typeof profileIdentitySchema>;
 export type ProfileFieldsInput = z.infer<typeof profileFieldsSchema>;
 export type ReceivePaymentsInput = z.infer<typeof receivePaymentsSchema>;
 export type ProfileStatusInput = z.infer<typeof profileStatusSchema>;
