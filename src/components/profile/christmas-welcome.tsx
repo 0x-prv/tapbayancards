@@ -66,12 +66,46 @@ async function copyText(value: string): Promise<boolean> {
 }
 
 // Fixed positions so the server and the browser draw the same snowfall.
-const SNOWFLAKES = Array.from({ length: 18 }, (_, index) => ({
+const SNOWFLAKES = Array.from({ length: 14 }, (_, index) => ({
   left: (index * 37 + 11) % 100,
   delay: (index * 7) % 11,
   duration: 9 + (index * 5) % 8,
   size: 3 + (index * 3) % 5,
 }));
+
+const BULB_COLORS = ["red", "gold", "green", "blue", "warm"] as const;
+const BULB_COUNT = 17;
+// One string of bulbs on each side. Real string lights do not pulse together: each bulb uses one of a few blink
+// patterns, with its own speed and start, so the strings flicker unevenly.
+const SIDE_BULBS = Array.from({ length: BULB_COUNT }, (_, index) => ({
+  top: 2 + index * (96 / (BULB_COUNT - 1)),
+  left: index % 2 === 0 ? 30 : 70,
+  color: BULB_COLORS[index % BULB_COLORS.length],
+  pattern: (index * 7 + 3) % 4,
+  delay: ((index * 1.37) % 3.9).toFixed(2),
+  duration: (2.8 + ((index * 0.83) % 2.9)).toFixed(2),
+}));
+const WIRE_PATH = SIDE_BULBS.reduce((path, bulb, index) => {
+  if (index === 0) return `M ${bulb.left} 0 L ${bulb.left} ${bulb.top}`;
+  const previous = SIDE_BULBS[index - 1];
+  const middle = (previous.top + bulb.top) / 2;
+  return `${path} Q ${(previous.left + bulb.left) / 2} ${middle + 2.2} ${bulb.left} ${bulb.top}`;
+}, "") + " L 50 100";
+
+function LightString({ side }: { side: "left" | "right" }) {
+  return <div className={`christmas-lights christmas-lights--${side}`} aria-hidden="true">
+    <svg className="christmas-lights-wire" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+      <path d={WIRE_PATH} vectorEffect="non-scaling-stroke" />
+    </svg>
+    {SIDE_BULBS.map((bulb, index) => <span
+      key={index}
+      className={`christmas-bulb christmas-bulb--${bulb.color}`}
+      style={{ top: `${bulb.top}%`, left: `${bulb.left}%` }}
+    >
+      <span className={`christmas-bulb-lit christmas-blink-${bulb.pattern}`} style={{ animationDelay: `-${bulb.delay}s`, animationDuration: `${bulb.duration}s` }} />
+    </span>)}
+  </div>;
+}
 
 function GiftAccountCard({ account }: { account: PublicChristmasAccount }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -134,13 +168,18 @@ export function ChristmasWelcome({ slug, welcome, profileImageUrl }: { slug: str
     <div className="christmas-snow" aria-hidden="true">
       {SNOWFLAKES.map((flake, index) => <span key={index} style={{ left: `${flake.left}%`, width: flake.size, height: flake.size, animationDelay: `-${flake.delay}s`, animationDuration: `${flake.duration}s` }} />)}
     </div>
+    <LightString side="left" />
+    <LightString side="right" />
     <div className="christmas-welcome-inner">
       <header className="christmas-welcome-header">
-        {profileImageUrl ? <img className="christmas-welcome-photo" src={profileImageUrl} alt="" /> : <span className="christmas-welcome-badge" aria-hidden="true"><Gift size={30} /></span>}
-        <p className="christmas-welcome-eyebrow"><Sparkles aria-hidden="true" size={14} /> Maligayang Pasko</p>
+        <p className="christmas-welcome-eyebrow"><Sparkles aria-hidden="true" size={13} /> Maligayang Pasko</p>
         <h2 id="christmas-welcome-title" ref={headingRef} tabIndex={-1}>{welcome.greeting}</h2>
-        {welcome.displayName ? <p className="christmas-welcome-from">from {welcome.displayName}</p> : null}
+        {welcome.displayName ? <p className="christmas-welcome-from">
+          {profileImageUrl ? <img className="christmas-welcome-photo" src={profileImageUrl} alt="" /> : null}
+          <span>from {welcome.displayName}</span>
+        </p> : null}
       </header>
+
 
       {welcome.message ? <section className="christmas-welcome-note" aria-label="Note">
         <p>{welcome.message}</p>

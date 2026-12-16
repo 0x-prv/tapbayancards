@@ -136,3 +136,18 @@ test("public card mounts the Christmas welcome and the media route honours it", 
   const migration = source("../migrations/0036_christmas_mode.sql");
   assert.match(migration, /ALTER TABLE public_profiles ADD COLUMN christmas_json TEXT/);
 });
+
+test("Christmas welcome uses the framed card and blinking side lights that stay light on phones", () => {
+  const welcome = source("../src/components/profile/christmas-welcome.tsx");
+  assert.doesNotMatch(welcome, /tree\.webp|ChristmasTree/);
+  assert.match(welcome, /<LightString side="left" \/>/);
+  assert.match(welcome, /<LightString side="right" \/>/);
+  assert.match(welcome, /christmas-blink-\$\{bulb\.pattern\}/);
+  const css = source("../src/styles/themes.css");
+  assert.match(css, /border-image-source: url\("\/images\/christmas\/frame\.webp"\)/);
+  for (const pattern of [0, 1, 2, 3]) assert.match(css, new RegExp(`@keyframes christmas-blink-${pattern} \\{`));
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.christmas-bulb-lit \{ animation: none; opacity: 1; \}/);
+  const frame = readFileSync(new URL("../public/images/christmas/frame.webp", import.meta.url));
+  assert.equal(frame.subarray(8, 12).toString("ascii"), "WEBP");
+  assert.ok(frame.length < 120_000, "frame stays small for phones");
+});
