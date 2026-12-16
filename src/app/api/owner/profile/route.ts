@@ -3,7 +3,7 @@ import { requireOwnerRequest, OWNER_NO_STORE_HEADERS } from "@/lib/auth/owner-gu
 import { ConcurrentProfileUpdateError, getProfileByCardId, saveOwnerProfile, updateProfileAppearance } from "@/lib/db/profiles";
 import { getOwnerProfileValidationDiagnostics, ownerProfileAppearanceSchema, ownerProfileUpdateSchema } from "@/lib/validation/owner";
 import { MissingD1BindingError } from "@/lib/db/client";
-import { deleteMediaObject, getMediaObject, mediaUrlForKey, parseMediaKey, parseOwnedProfileMediaUrl, type MediaKind } from "@/lib/storage/r2";
+import { deleteMediaObject, getMediaObject, mediaUrlForKey, parseMediaKey, parseOwnedProfileMediaUrl } from "@/lib/storage/r2";
 import { hasStagedPortfolioMedia, hasStagedPaymentMedia, listPortfolioProjects, removeStagedPaymentMedia } from "@/lib/db/portfolio";
 import { hasActiveStagedMedia } from "@/lib/db/staged-media";
 import { readBoundedJson } from "@/lib/security/bounded-json";
@@ -47,7 +47,7 @@ export async function PUT(request: any) {
     try {
         const before = await getProfileByCardId(session.cardId);
         operation = "validate_profile_media";
-        const profileMedia: Array<{ kind: MediaKind; value: string | null | undefined }> = [
+        const profileMedia: Array<{ kind: "profile" | "cover" | "business-logo"; value: string | null | undefined }> = [
             { kind: "profile", value: parsed.data.profile.profileImageUrl === undefined ? before?.profileImageUrl : parsed.data.profile.profileImageUrl },
             { kind: "cover", value: parsed.data.profile.coverImageUrl === undefined ? before?.coverImageUrl : parsed.data.profile.coverImageUrl },
             { kind: "business-logo", value: parsed.data.profile.businessLogoUrl === undefined ? before?.businessLogoUrl : parsed.data.profile.businessLogoUrl }
@@ -59,6 +59,13 @@ export async function PUT(request: any) {
             if (!storageKey) return NextResponse.json({ success: false, error: "Invalid profile media reference." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });
             if (!await hasActiveStagedMedia(session.cardId, storageKey, kind)) return NextResponse.json({ success: false, error: "Uploaded profile image is no longer available. Please upload it again." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });
             if (!await getMediaObject(storageKey)) return NextResponse.json({ success: false, error: "Uploaded profile image was not found." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });
+        }
+        operation = "validate_christmas_media";
+        const christmasPhoto = parsed.data.profile.christmas?.photoUrl ?? null;
+        if (christmasPhoto && christmasPhoto !== (before?.christmas?.photoUrl ?? null)) {
+            const storageKey = parseOwnedProfileMediaUrl(christmasPhoto, session.cardId, "christmas");
+            if (!storageKey) return NextResponse.json({ success: false, error: "Invalid Christmas photo reference." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });
+            if (!await hasActiveStagedMedia(session.cardId, storageKey, "profile") || !await getMediaObject(storageKey)) return NextResponse.json({ success: false, error: "The Christmas photo upload is no longer available. Please add the photo again." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });
         }
         operation = "validate_resume_media";
         if (resumeKey && resumeKey !== before?.resume?.storageKey && (!await hasActiveStagedMedia(session.cardId, resumeKey, "resume") || !await getMediaObject(resumeKey))) return NextResponse.json({ success: false, error: "Résumé upload was not found. Please upload it again." }, { status: 400, headers: OWNER_NO_STORE_HEADERS });

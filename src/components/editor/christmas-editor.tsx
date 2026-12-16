@@ -1,6 +1,6 @@
 "use client";
-import { Gift, Plus, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Gift, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { useId, useRef, type ReactNode } from "react";
 import {
   CHRISTMAS_ACCOUNT_LABELS,
   CHRISTMAS_ACCOUNT_TYPES,
@@ -19,9 +19,17 @@ type ChristmasEditorProps = {
   onChange: (next: ChristmasMode) => void;
   /** The payment QR rows, rendered under "QR codes" when the owner shows them. */
   qrSettings?: ReactNode;
+  /** What the photo box shows: a new photo waiting to be saved, or the saved one. */
+  photoPreviewUrl?: string | null;
+  photoBusy?: boolean;
+  photoError?: string;
+  onPhotoSelect?: (file: File) => void;
+  onPhotoRemove?: () => void;
 };
 
-export function ChristmasEditor({ value, profileName, error, onChange, qrSettings }: ChristmasEditorProps) {
+export function ChristmasEditor({ value, profileName, error, onChange, qrSettings, photoPreviewUrl, photoBusy, photoError, onPhotoSelect, onPhotoRemove }: ChristmasEditorProps) {
+  const photoInputId = useId();
+  const photoInput = useRef<HTMLInputElement>(null);
   const update = (changes: Partial<ChristmasMode>) => onChange({ ...value, ...changes });
   const updateAccount = (id: string, changes: Partial<ChristmasAccount>) => update({ accounts: value.accounts.map((account) => account.id === id ? { ...account, ...changes } : account) });
   const addAccount = () => {
@@ -76,6 +84,33 @@ export function ChristmasEditor({ value, profileName, error, onChange, qrSetting
         <p className="text-xs text-text-secondary">{value.message.length}/{CHRISTMAS_LIMITS.message}</p>
       </div>
     </div>
+
+    {onPhotoSelect ? <div className="space-y-3">
+      <div>
+        <h3 className="font-semibold text-text-primary">Photo with your ninong or ninang <span className="field-requirement">Optional</span></h3>
+        <p className="mt-1 text-sm text-text-secondary">Add a picture of you with your ninong or ninang. It shows on your Christmas page under the greeting.</p>
+      </div>
+      <div className="christmas-photo-field">
+        {photoPreviewUrl ? <img className="christmas-photo-preview" src={photoPreviewUrl} alt="Your Christmas page photo" /> : <div className="christmas-photo-empty" aria-hidden="true"><ImagePlus size={26} /></div>}
+        <div className="flex flex-wrap gap-2">
+          <input ref={photoInput} id={photoInputId} type="file" accept="image/*,.heic,.heif" className="sr-only" disabled={photoBusy} onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) onPhotoSelect(file);
+          }} />
+          <button type="button" className="btn btn-outline min-h-11" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+            <ImagePlus aria-hidden="true" size={16} />
+            {photoBusy ? "Preparing photo…" : photoPreviewUrl ? "Change photo" : "Add photo"}
+          </button>
+          {photoPreviewUrl && onPhotoRemove ? <button type="button" className="btn btn-quiet min-h-11 text-danger" disabled={photoBusy} onClick={onPhotoRemove}>
+            <Trash2 aria-hidden="true" size={16} />
+            Remove photo
+          </button> : null}
+        </div>
+      </div>
+      <p className="text-xs text-text-secondary">JPG, PNG or HEIC. We resize it to under 2 MB before it is saved. Anyone who opens your Christmas page can see it.</p>
+      {photoError ? <p role="alert" className="text-sm font-semibold text-danger">{photoError}</p> : null}
+    </div> : null}
 
     <div className="space-y-4">
       <div>

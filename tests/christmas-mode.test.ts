@@ -151,3 +151,85 @@ test("Christmas welcome uses the framed card and blinking side lights that stay 
   assert.equal(frame.subarray(8, 12).toString("ascii"), "WEBP");
   assert.ok(frame.length < 120_000, "frame stays small for phones");
 });
+
+test("Christmas greeting splits into two short lines at the first comma", async () => {
+  const { splitChristmasGreeting } = await import("../src/types/christmas.ts");
+  assert.deepEqual(splitChristmasGreeting(DEFAULT_CHRISTMAS_GREETING), { lead: "Merry Christmas,", rest: "Ninong at Ninang!" });
+  assert.deepEqual(splitChristmasGreeting("Merry Christmas po!"), { lead: "Merry Christmas po!", rest: "" });
+  assert.deepEqual(splitChristmasGreeting("Hello,"), { lead: "Hello,", rest: "" });
+  assert.deepEqual(splitChristmasGreeting(",Ninong"), { lead: ",Ninong", rest: "" });
+});
+
+test("Christmas photo accepts only this kind of media URL", () => {
+  const ok = "/api/media/profiles/card-a/christmas/photo-1.jpg";
+  assert.equal(christmasModeSchema.parse({ ...christmas, photoUrl: ok }).photoUrl, ok);
+  assert.equal(christmasModeSchema.parse(christmas).photoUrl, null, "older saved data without a photo still reads");
+  for (const bad of ["https://evil.example/x.jpg", "/api/media/profiles/card-a/profile/photo-1.jpg", "/api/media/profiles/card-a/christmas/../x.jpg", "javascript:alert(1)", "/api/media/profiles/card-a/christmas/photo.gif"]) {
+    assert.equal(christmasModeSchema.safeParse({ ...christmas, photoUrl: bad }).success, false, bad);
+  }
+});
+
+test("Christmas photo is saved only from this card's staged upload and the old one is queued for cleanup", async () => {
+  const { sqlite, database } = fixture();
+  const stage = (key: string) => sqlite.prepare("INSERT INTO staged_media (storage_key, card_id, media_kind, byte_size) VALUES (?, 'card-a', 'profile', 10)").run(key);
+  const firstKey = "profiles/card-a/christmas/first.jpg";
+  const secondKey = "profiles/card-a/christmas/second.jpg";
+  const url = (key: string) => "/api/media/" + key;
+  const start = await getProfileByCardId("card-a", database);
+
+  await assert.rejects(saveOwnerProfile("card-a", input({ christmas: { ...christmas, photoUrl: url(firstKey) } }), [], "session-a", database, { expectedUpdatedAt: start!.updatedAt }), "a photo that was never uploaded is refused");
+
+  stage(firstKey);
+  const first = await saveOwnerProfile("card-a", input({ christmas: { ...christmas, photoUrl: url(firstKey) } }), [], "session-a", database, { expectedUpdatedAt: start!.updatedAt });
+  assert.equal(first.profile.christmas?.photoUrl, url(firstKey));
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM staged_media WHERE storage_key = ?").get(firstKey)?.n, 0, "the staged row is committed");
+  assert.equal(toPublicChristmasMode(first.profile.christmas, "Owner A")?.photoUrl, url(firstKey));
+
+  const foreign = await saveOwnerProfile("card-a", input({ christmas: { ...christmas, photoUrl: "/api/media/profiles/card-b/christmas/other.jpg" } }), [], "session-a", database, { expectedUpdatedAt: first.profile.updatedAt });
+  assert.equal(foreign.profile.christmas?.photoUrl, url(firstKey), "another card's photo is ignored");
+
+  stage(secondKey);
+  const second = await saveOwnerProfile("card-a", input({ christmas: { ...christmas, photoUrl: url(secondKey) } }), [], "session-a", database, { expectedUpdatedAt: foreign.profile.updatedAt });
+  assert.equal(second.profile.christmas?.photoUrl, url(secondKey));
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM media_cleanup_queue WHERE storage_key = ?").get(firstKey)?.n, 1, "the replaced photo is queued for cleanup");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM media_cleanup_queue WHERE storage_key = ?").get(secondKey)?.n, 0);
+
+  const removed = await saveOwnerProfile("card-a", input({ christmas: { ...christmas, photoUrl: null } }), [], "session-a", database, { expectedUpdatedAt: second.profile.updatedAt });
+  assert.equal(removed.profile.christmas?.photoUrl, null);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM media_cleanup_queue WHERE storage_key = ?").get(secondKey)?.n, 1, "a removed photo is queued for cleanup");
+});
+
+test("Christmas photo upload, media access and cleanup follow the existing rules", async () => {
+  const { parseMediaKey } = await import("../src/lib/storage/r2.ts");
+  assert.deepEqual(parseMediaKey("profiles/card-a/christmas/photo-1.jpg"), { cardId: "card-a", kind: "christmas" });
+  const upload = source("../src/app/api/upload/route.ts");
+  assert.match(upload, /if \(kind === "christmas"\)/);
+  assert.match(upload, /CHRISTMAS_PHOTO_MAX_BYTES = 2 \* 1024 \* 1024/);
+  assert.match(upload, /registerStagedMedia\(session\.cardId, key, "profile", bytes\.byteLength\)/);
+  assert.match(upload, /isStructurallyValidJpeg\(bytes\)/);
+  const media = source("../src/app/api/media/[...key]/route.ts");
+  assert.match(media, /profile\.christmas\?\.photoUrl !== mediaUrlForKey\(storageKey\)/);
+  assert.match(media, /if \(!profile\.christmas\.enabled\) \{\s*const owner = await requireOwnerRequest/);
+  const cleanup = source("../src/lib/maintenance/scheduled-cleanup.ts");
+  assert.match(cleanup, /json_extract\(CASE WHEN json_valid\(p\.christmas_json\) THEN p\.christmas_json ELSE '\{\}' END, '\$\.photoUrl'\) = \?2/);
+  const route = source("../src/app/api/owner/profile/route.ts");
+  assert.match(route, /parseOwnedProfileMediaUrl\(christmasPhoto, session\.cardId, "christmas"\)/);
+  const migrations = readdirSync(new URL("../migrations/", import.meta.url));
+  assert.equal(migrations.some((file) => /christmas_photo/.test(file)), false, "no new migration is needed for the photo");
+});
+
+test("Christmas welcome keeps each line on one line on a phone and shows the optional photo", () => {
+  const welcome = source("../src/components/profile/christmas-welcome.tsx");
+  assert.match(welcome, /<FitLine text=\{greeting\.lead\}/);
+  assert.match(welcome, /welcome\.photoUrl \? <figure className="christmas-memory">/);
+  const css = source("../src/styles/themes.css");
+  assert.match(css, /\.christmas-fit \{ display: block; max-width: 100%; white-space: nowrap;/);
+  assert.match(css, /calc\(100cqi \/ \(var\(--chars\) \* var\(--fit-ratio\)\)\)/);
+  assert.match(css, /\.christmas-welcome-from span \{[^}]*text-overflow: ellipsis; white-space: nowrap; \}/);
+  assert.match(css, /@container \(max-width: 290px\) \{ \.christmas-copy/);
+  const editor = source("../src/components/editor/christmas-editor.tsx");
+  assert.match(editor, /Photo with your ninong or ninang/);
+  const dashboard = source("../src/components/owner/owner-dashboard.tsx");
+  assert.match(dashboard, /normalizeGalleryImage\(file\)/);
+  assert.match(dashboard, /uploadMedia\(pendingChristmasPhoto\.file, "christmas"\)/);
+});

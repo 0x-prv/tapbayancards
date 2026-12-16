@@ -24,6 +24,7 @@ import { DEFAULT_IMAGE_ADJUSTMENT } from "@/types/image-adjustment";
 import { getProfileNavigationSections } from "@/lib/profile-sections";
 import { TapbayanLogo } from "@/components/brand/tapbayan-logo";
 import { normalizePaymentQr } from "@/lib/payment-qr-client";
+import { normalizeGalleryImage } from "@/lib/gallery-image-client";
 import { GalleryEditor } from "@/components/editor/gallery-editor";
 import { ReviewsModeration } from "@/components/owner/reviews-moderation";
 import { ChristmasEditor } from "@/components/editor/christmas-editor";
@@ -49,6 +50,10 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
     const [pendingCoverFile, setPendingCoverFile] = useState<any | undefined>();
     const [pendingBusinessLogoFile, setPendingBusinessLogoFile] = useState<any | undefined>();
     const [pendingResumeFile, setPendingResumeFile] = useState<any | undefined>();
+    // A resized Christmas photo waiting for Save, with its local preview.
+    const [pendingChristmasPhoto, setPendingChristmasPhoto] = useState<{ file: File; preview: string } | undefined>();
+    const [christmasPhotoBusy, setChristmasPhotoBusy] = useState(false);
+    const [christmasPhotoError, setChristmasPhotoError] = useState<string | undefined>();
     const [pendingPaymentFiles, setPendingPaymentFiles] = useState<Record<string, any>>({});
     const [pendingPortfolioFiles, setPendingPortfolioFiles] = useState<Record<string, any>>({});
     const [pendingPortfolioReplacements, setPendingPortfolioReplacements] = useState<Record<string, any>>({});
@@ -95,6 +100,35 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, methods: current.receivePayments.methods.some((item: any) => item.method === method) ? current.receivePayments.methods : [...current.receivePayments.methods, { method, imageUrl: "", storageKey: "", enabled: Boolean(options?.enable) }] } }));
         setStatus(undefined);
     }
+    function clearPendingChristmasPhoto() {
+        setPendingChristmasPhoto((current) => {
+            if (current) URL.revokeObjectURL(current.preview);
+            return undefined;
+        });
+    }
+    async function selectChristmasPhoto(file: File) {
+        setChristmasPhotoError(undefined);
+        setChristmasPhotoBusy(true);
+        try {
+            const processed = await normalizeGalleryImage(file);
+            const preview = URL.createObjectURL(processed);
+            setPendingChristmasPhoto((current) => {
+                if (current) URL.revokeObjectURL(current.preview);
+                return { file: processed, preview };
+            });
+            setStatus(undefined);
+        } catch (error) {
+            setChristmasPhotoError(error instanceof Error ? error.message : "This photo could not be prepared. Try another photo.");
+        } finally {
+            setChristmasPhotoBusy(false);
+        }
+    }
+    function removeChristmasPhoto() {
+        clearPendingChristmasPhoto();
+        setChristmasPhotoError(undefined);
+        setDraft((current: ProfileDraft) => ({ ...current, christmas: { ...cloneChristmasMode(current.christmas), photoUrl: null } }));
+        setStatus(undefined);
+    }
     function updatePaymentConfig(changes: any) {
         setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, ...changes } }));
         setStatus(undefined);
@@ -112,7 +146,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, methods: current.receivePayments.methods.filter((item: any) => item.method !== method) } }));
         setStatus(undefined);
     }
-    const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft) || hasNewPortfolioProjectDraft || pendingProfileFile !== undefined || pendingCoverFile !== undefined || pendingBusinessLogoFile !== undefined || pendingResumeFile !== undefined || Object.keys(pendingPaymentFiles).length > 0 || Object.keys(pendingPortfolioFiles).length > 0 || Object.keys(pendingPortfolioReplacements).length > 0 || deletedPortfolioIds.length > 0 || deletedPortfolioImageIds.length > 0;
+    const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft) || hasNewPortfolioProjectDraft || pendingProfileFile !== undefined || pendingCoverFile !== undefined || pendingBusinessLogoFile !== undefined || pendingResumeFile !== undefined || pendingChristmasPhoto !== undefined || Object.keys(pendingPaymentFiles).length > 0 || Object.keys(pendingPortfolioFiles).length > 0 || Object.keys(pendingPortfolioReplacements).length > 0 || deletedPortfolioIds.length > 0 || deletedPortfolioImageIds.length > 0;
     useEffect(() => {
         if (new URLSearchParams(window.location.search).get("saved") !== "1" || sessionStorage.getItem("tapbayan-profile-saved") !== "1") return;
         sessionStorage.removeItem("tapbayan-profile-saved");
@@ -397,6 +431,13 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
             } else if (pendingBusinessLogoFile === null) {
                 nextBusinessLogoUrl = null;
             }
+            let nextChristmasPhotoUrl = draft.christmas?.photoUrl ?? null;
+            if (pendingChristmasPhoto) {
+                mediaMutationStarted = true;
+                setStatus(getEditorStatus("warning", "Uploading Christmas photo…"));
+                const uploaded = await uploadMedia(pendingChristmasPhoto.file, "christmas");
+                nextChristmasPhotoUrl = uploaded.imageUrl ?? null;
+            }
             let nextResume = draft.resume ?? null;
             if (pendingResumeFile) {
                 mediaMutationStarted = true;
@@ -498,7 +539,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
                         businessLinks: draft.businessLinks,
                         resume: nextResume,
                         ...draft.receivePayments.enabled || paymentMethods.length || hasSavedPaymentConfig ? { receivePayments: { enabled: draft.receivePayments.enabled, methods: paymentMethods } } : {},
-                        christmas: cloneChristmasMode(draft.christmas),
+                        christmas: { ...cloneChristmasMode(draft.christmas), photoUrl: nextChristmasPhotoUrl },
                         contact: { phone: draft.phone, email: draft.email },
                         cta: draft.ctaEnabled ? draft.cta : null
                     },
@@ -528,6 +569,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
                 coverImageUrl: nextCoverImageUrl ?? undefined,
                 businessLogoUrl: nextBusinessLogoUrl ?? undefined,
                 resume: nextResume ?? undefined,
+                christmas: { ...cloneChristmasMode(draft.christmas), photoUrl: nextChristmasPhotoUrl },
                 receivePayments: { enabled: draft.receivePayments.enabled, methods: paymentMethods },
                 profileStatus: { ...statusToSave, ...body.profile?.profileStatus ? body.profile.profileStatus : {}, changed: false },
                 appearanceMode: draft.appearanceMode ?? "light",
@@ -540,6 +582,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
             setPendingCoverFile(undefined);
             setPendingBusinessLogoFile(undefined);
             setPendingResumeFile(undefined);
+            clearPendingChristmasPhoto();
             Object.values(pendingPaymentFiles).forEach((item) => item && URL.revokeObjectURL(item.preview));
             setPendingPaymentFiles({});
             stagedPaymentKeys.length = 0;
@@ -566,6 +609,8 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         const savedGalleryKeys = new Set(savedDraft.gallery.flatMap((album: any) => album.photos.map((photo: any) => photo.storageKey)));
         for (const photo of draft.gallery.flatMap((album: any) => album.photos))if (photo.staged && !savedGalleryKeys.has(photo.storageKey)) void fetch("/api/upload", { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ storageKey: photo.storageKey }) });
         setDraft(cloneProfileDraft(savedDraft));
+        clearPendingChristmasPhoto();
+        setChristmasPhotoError(undefined);
         Object.values(pendingPaymentFiles).forEach((item) => item && URL.revokeObjectURL(item.preview));
         setPendingPaymentFiles({});
         setErrors({});
@@ -617,6 +662,11 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         updatePaymentMethod,
         selectPaymentFile,
         removePaymentMethod,
+        christmasPhotoPreview: pendingChristmasPhoto?.preview ?? draft.christmas?.photoUrl ?? null,
+        christmasPhotoBusy,
+        christmasPhotoError,
+        selectChristmasPhoto,
+        removeChristmasPhoto,
         navigateTo,
         updateDraft,
         updateSocial,
@@ -795,6 +845,11 @@ function EditorSection({ section, props, info }: any) {
               profileName={props.draft.name}
               error={props.errors.christmas}
               onChange={(value: any) => props.updateDraft("christmas", value)}
+              photoPreviewUrl={props.christmasPhotoPreview}
+              photoBusy={props.christmasPhotoBusy}
+              photoError={props.christmasPhotoError}
+              onPhotoSelect={(file: File) => void props.selectChristmasPhoto(file)}
+              onPhotoRemove={props.removeChristmasPhoto}
               qrSettings={<ReceivePaymentsSettings
                 variant="christmas"
                 draft={props.draft}

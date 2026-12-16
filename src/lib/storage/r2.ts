@@ -1,8 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-export type MediaKind = "profile" | "cover" | "portfolio" | "business-logo" | "payment-qr" | "resume" | "gallery";
+export type MediaKind = "profile" | "cover" | "portfolio" | "business-logo" | "payment-qr" | "resume" | "gallery" | "christmas";
 
-const MEDIA_KINDS: readonly MediaKind[] = ["profile", "cover", "portfolio", "business-logo", "payment-qr", "resume", "gallery"];
+const MEDIA_KINDS: readonly MediaKind[] = ["profile", "cover", "portfolio", "business-logo", "payment-qr", "resume", "gallery", "christmas"];
 
 export class MissingR2BindingError extends Error {
   constructor() {

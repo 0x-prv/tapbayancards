@@ -4,7 +4,7 @@ import { MissingD1BindingError } from "@/lib/db/client";
 import { getProfileByCardId, updateProfileCoverImage, updateProfileImage } from "@/lib/db/profiles";
 import { registerStagedPortfolioMedia, removeStagedPortfolioMedia, removeUncommittedStagedPortfolioMedia, hasStagedPortfolioMedia, getPortfolioImageByStorageKey, getPortfolioProjectImageByStorageKey, registerStagedPaymentMedia, hasStagedPaymentMedia, removeStagedPaymentMedia } from "@/lib/db/portfolio";
 import { reserveOwnerUpload, finishOwnerUploadReservation } from "@/lib/db/upload-rate-limit";
-import { registerStagedMedia, removeStagedMedia, StagedMediaCapacityError } from "@/lib/db/staged-media";
+import { registerStagedMedia, removeStagedMedia, hasActiveStagedMedia, StagedMediaCapacityError } from "@/lib/db/staged-media";
 import { getMediaExtension, createMediaKey, createResumeKey, deleteMediaObject, mediaUrlForKey, parseMediaKey, putMediaObject, MissingR2BindingError } from "@/lib/storage/r2";
 import { portfolioLimits } from "@/lib/validation/upload";
 import { readBoundedBody } from "@/lib/security/bounded-json";
@@ -15,6 +15,7 @@ import { reserveGalleryBatchItem, releaseGalleryBatchItem, setGalleryBatchItemSt
 const PROFILE_MAX_BYTES = 5 * 1024 * 1024;
 const COVER_MAX_BYTES = 8 * 1024 * 1024;
 const RESUME_MAX_BYTES = 10 * 1024 * 1024;
+const CHRISTMAS_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const UPLOAD_REQUEST_MAX_BYTES = 32 * 1024 * 1024 + 128 * 1024;
 const IMAGE_TYPES = new Set([
     "image/jpeg",
@@ -170,6 +171,38 @@ async function uploadAuthenticated(request: NextRequest, session: { cardId: stri
             return errorResponse(message, 400);
         }
     }
+    if (kind === "christmas") {
+        // The optional photo on the Christmas welcome page. The editor resizes it
+        // in the browser first, so only a complete JPEG or PNG of at most 1600 px
+        // and 2 MB is accepted. It is staged like a profile photo and becomes
+        // visible only after the owner saves Christmas mode with it.
+        if (!(file instanceof File) || !file.size) return errorResponse("Choose a photo for your Christmas page.", 400);
+        if (file.size > CHRISTMAS_PHOTO_MAX_BYTES) return errorResponse("The processed photo must be under 2 MB. Please choose the photo again.", 413);
+        const profile = await getProfileByCardId(session.cardId);
+        if (!profile) return errorResponse("Owner profile is not available.", 404);
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const detectedFormat = detectGallerySourceFormat(bytes);
+        const jpegDimensions = detectedFormat === "jpeg" ? jpegImageDimensions(bytes) : null;
+        const pngDimensions = detectedFormat === "png" ? pngImageDimensions(bytes) : null;
+        const dimensions = jpegDimensions ?? pngDimensions;
+        if (!dimensions || detectedFormat === "jpeg" && !isStructurallyValidJpeg(bytes) || detectedFormat === "png" && !isStructurallyValidPng(bytes)) return errorResponse("This upload is not a complete, valid JPEG or PNG image. Choose or export a JPEG or PNG photo.", 400);
+        if (bytes.byteLength > CHRISTMAS_PHOTO_MAX_BYTES) return errorResponse("The processed photo must be under 2 MB. Please choose the photo again.", 413);
+        if (dimensions.width < 1 || dimensions.height < 1 || dimensions.width > 1600 || dimensions.height > 1600 || dimensions.width * dimensions.height > 2560000) return errorResponse("This photo was not resized correctly. Please select it again.", 400);
+        const mimeType = jpegDimensions ? "image/jpeg" : "image/png";
+        const key = createMediaKey(session.cardId, "christmas", mimeType === "image/jpeg" ? "jpg" : "png");
+        try {
+            await registerStagedMedia(session.cardId, key, "profile", bytes.byteLength);
+            await putMediaObject(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), mimeType);
+            return NextResponse.json({ success: true, kind, imageUrl: mediaUrlForKey(key), storageKey: key }, { headers: OWNER_NO_STORE_HEADERS });
+        } catch (error) {
+            await deleteMediaObject(key).catch(() => undefined);
+            await removeStagedMedia(session.cardId, key).catch(() => undefined);
+            if (error instanceof MissingD1BindingError) return errorResponse("Profile service unavailable.", 503);
+            if (error instanceof MissingR2BindingError) return errorResponse("Media storage is not configured.", 503);
+            if (error instanceof StagedMediaCapacityError) return stagedCapacityResponse(error);
+            return errorResponse("Unable to save this photo. Please try again.", 500);
+        }
+    }
     if (!(file instanceof File) || !file.size || !IMAGE_TYPES.has(file.type) || kind !== "profile" && kind !== "cover" && kind !== "portfolio" && kind !== "business-logo") return errorResponse("Choose a supported JPG, PNG, or WEBP image.", 400);
     const maxBytes = kind === "profile" || kind === "business-logo" ? PROFILE_MAX_BYTES : kind === "cover" ? COVER_MAX_BYTES : portfolioLimits.maxImageBytes;
     if (file.size > maxBytes) return errorResponse("Keep this image under " + (kind === "profile" ? "5" : "8") + " MB.", 413);
@@ -267,6 +300,16 @@ export async function DELETE(request: NextRequest) {
                 await deleteMediaObject(storageKey);
             } catch (error) {
                 await registerStagedPaymentMedia(session.cardId, storageKey).catch(() => undefined);
+                throw error;
+            }
+        } else if (parsed.kind === "christmas") {
+            if (profile.christmas?.photoUrl === mediaUrlForKey(storageKey)) return errorResponse("The saved Christmas photo is changed by saving Christmas mode.", 409);
+            if (!await hasActiveStagedMedia(session.cardId, storageKey, "profile")) return errorResponse("Staged Christmas photo was not found.", 404);
+            await removeStagedMedia(session.cardId, storageKey);
+            try {
+                await deleteMediaObject(storageKey);
+            } catch (error) {
+                await registerStagedMedia(session.cardId, storageKey, "profile", 0).catch(() => undefined);
                 throw error;
             }
         } else if (parsed.kind === "resume") {

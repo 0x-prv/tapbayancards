@@ -1,7 +1,7 @@
 "use client";
 import { Check, Copy, Download, Gift, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { PublicChristmasAccount, PublicChristmasMode } from "@/types/christmas";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { splitChristmasGreeting, type PublicChristmasAccount, type PublicChristmasMode } from "@/types/christmas";
 
 const SEEN_EVENT = "tapbayan-christmas-welcome-change";
 const seenMemory = new Set<string>();
@@ -107,6 +107,18 @@ function LightString({ side }: { side: "left" | "right" }) {
   </div>;
 }
 
+/**
+ * One line of text that shrinks to fit its box instead of wrapping. The font
+ * size comes from the number of characters (CSS --chars) and the width of the
+ * box, between a minimum and a maximum. Text too long to fit even at the
+ * minimum size is allowed to wrap into balanced lines.
+ */
+function FitLine({ text, className, wrapAfter }: { text: string; className: string; wrapAfter: number }) {
+  const chars = Math.max(8, Array.from(text).length);
+  const long = chars > wrapAfter;
+  return <span className={`christmas-fit ${className}${long ? " is-long" : ""}`} style={{ "--chars": chars } as CSSProperties}>{text}</span>;
+}
+
 function GiftAccountCard({ account }: { account: PublicChristmasAccount }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | null>(null);
@@ -119,11 +131,13 @@ function GiftAccountCard({ account }: { account: PublicChristmasAccount }) {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState("idle"), 2200);
   }
-  return <li className={`christmas-account christmas-account--${account.type}`}>
+  // A long bank number gets its own full-width line so it never gets cut off.
+  const longNumber = account.displayNumber.length > 17;
+  return <li className={`christmas-account christmas-account--${account.type}${longNumber ? " christmas-account--long" : ""}`}>
     <div className="christmas-account-copy">
       <span className="christmas-account-label">{account.label}</span>
-      <span className="christmas-account-number">{account.displayNumber}</span>
-      {account.accountName ? <span className="christmas-account-name">{account.accountName}</span> : null}
+      <span className="christmas-account-number" style={{ "--chars": account.displayNumber.length } as CSSProperties}>{account.displayNumber}</span>
+      {account.accountName ? <span className="christmas-account-name" style={{ "--chars": Math.max(8, account.accountName.length) } as CSSProperties}>{account.accountName}</span> : null}
     </div>
     <button type="button" className={`christmas-copy${state === "copied" ? " is-copied" : ""}`} onClick={() => void copy()} aria-label={`Copy ${account.label} number ${account.displayNumber}`}>
       {state === "copied" ? <Check aria-hidden="true" size={17} /> : <Copy aria-hidden="true" size={17} />}
@@ -156,6 +170,7 @@ export function ChristmasWelcome({ slug, welcome, profileImageUrl }: { slug: str
   }, [open, setSeen]);
 
   const hasGifts = welcome.accounts.length > 0 || welcome.qrCodes.length > 0;
+  const greeting = splitChristmasGreeting(welcome.greeting);
 
   if (!open) {
     return <button type="button" className="christmas-reopen" onClick={() => { reopened.current = true; setSeen(false); }}>
@@ -173,13 +188,20 @@ export function ChristmasWelcome({ slug, welcome, profileImageUrl }: { slug: str
     <div className="christmas-welcome-inner">
       <header className="christmas-welcome-header">
         <p className="christmas-welcome-eyebrow"><Sparkles aria-hidden="true" size={13} /> Maligayang Pasko</p>
-        <h2 id="christmas-welcome-title" ref={headingRef} tabIndex={-1}>{welcome.greeting}</h2>
+        <h2 id="christmas-welcome-title" ref={headingRef} tabIndex={-1}>
+          <FitLine text={greeting.lead} className="christmas-greeting-lead" wrapAfter={24} />
+          {greeting.rest ? " " : null}
+          {greeting.rest ? <FitLine text={greeting.rest} className="christmas-greeting-rest" wrapAfter={34} /> : null}
+        </h2>
         {welcome.displayName ? <p className="christmas-welcome-from">
-          {profileImageUrl ? <img className="christmas-welcome-photo" src={profileImageUrl} alt="" /> : null}
-          <span>from {welcome.displayName}</span>
+          {profileImageUrl && !welcome.photoUrl ? <img className="christmas-welcome-photo" src={profileImageUrl} alt="" /> : null}
+          <span style={{ "--chars": Math.max(10, welcome.displayName.length + 5) } as CSSProperties}>from {welcome.displayName}</span>
         </p> : null}
       </header>
 
+      {welcome.photoUrl ? <figure className="christmas-memory">
+        <img src={welcome.photoUrl} alt={welcome.displayName ? `${welcome.displayName} with their ninong or ninang` : "With my ninong or ninang"} decoding="async" />
+      </figure> : null}
 
       {welcome.message ? <section className="christmas-welcome-note" aria-label="Note">
         <p>{welcome.message}</p>
@@ -200,7 +222,7 @@ export function ChristmasWelcome({ slug, welcome, profileImageUrl }: { slug: str
             </a>
           </li>)}
         </ul> : null}
-        <p className="christmas-gifts-warning">Check the name and number in your app before you send.</p>
+        <p className="christmas-gifts-warning">Check the name before you send.</p>
       </section> : null}
 
       <button type="button" className="christmas-continue" onClick={() => setSeen(true)}>

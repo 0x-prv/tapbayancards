@@ -3,6 +3,7 @@ import {
   CHRISTMAS_ACCOUNT_LABELS,
   CHRISTMAS_ACCOUNT_TYPES,
   CHRISTMAS_LIMITS,
+  CHRISTMAS_PHOTO_URL_PATTERN,
   createDefaultChristmasMode,
   DEFAULT_CHRISTMAS_GREETING,
   formatChristmasAccountNumber,
@@ -38,6 +39,7 @@ export const christmasModeSchema = z.object({
   message: z.string().transform((value) => value.replace(/\r\n?/g, "\n").trim()).pipe(z.string().max(CHRISTMAS_LIMITS.message).refine((value) => !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(value), "Remove special characters from the message.")).default(""),
   showQr: z.boolean().default(true),
   accounts: z.array(christmasAccountSchema).max(CHRISTMAS_LIMITS.accounts).default([]),
+  photoUrl: z.string().trim().max(240).regex(CHRISTMAS_PHOTO_URL_PATTERN, "Upload the photo again.").nullable().default(null),
 }).strict().superRefine((value, context) => {
   const ids = value.accounts.map((account) => account.id);
   if (new Set(ids).size !== ids.length) context.addIssue({ code: "custom", path: ["accounts"], message: "Each gift account needs its own ID." });
@@ -57,7 +59,7 @@ export function readStoredChristmasMode(value: string | null | undefined): Chris
 }
 
 export function serializeChristmasMode(value: ChristmasModeInput): string {
-  return JSON.stringify({ enabled: value.enabled, greeting: value.greeting, displayName: value.displayName, message: value.message, showQr: value.showQr, accounts: value.accounts.map(({ id, type, accountName, accountNumber, bankName }) => ({ id, type, accountName, accountNumber, bankName })) });
+  return JSON.stringify({ enabled: value.enabled, greeting: value.greeting, displayName: value.displayName, message: value.message, showQr: value.showQr, accounts: value.accounts.map(({ id, type, accountName, accountNumber, bankName }) => ({ id, type, accountName, accountNumber, bankName })), photoUrl: value.photoUrl ?? null });
 }
 
 const QR_LABELS: Record<string, string> = { gcash: "GCash", maya: "Maya", "bank-transfer": "Bank Transfer", "qr-ph": "QR Ph" };
@@ -84,5 +86,6 @@ export function toPublicChristmasMode(christmas: ChristmasMode | null | undefine
     message: christmas.message,
     accounts,
     qrCodes,
+    photoUrl: christmas.photoUrl ?? null,
   };
 }

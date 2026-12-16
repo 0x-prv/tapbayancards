@@ -269,7 +269,30 @@ export async function saveOwnerProfile(cardId: string, input: ProfileFieldsInput
     ];
     // Christmas mode is saved only when the editor sends it, so an older editor
     // (or any save without it) keeps what is stored.
-    if (input.christmas) statements.push(db.prepare("UPDATE public_profiles SET christmas_json = ?1 WHERE card_id = ?2").bind(serializeChristmasMode(input.christmas), cardId));
+    if (input.christmas) {
+        // The optional Christmas photo follows the profile photo rules: a new
+        // photo must be this card's own staged upload, the old one is queued for
+        // cleanup, and a URL that is not this card's own is ignored.
+        const currentChristmasPhoto = existing.christmas?.photoUrl ?? null;
+        let christmasToSave = input.christmas;
+        let stagedChristmasKey: string | null = null;
+        if ((christmasToSave.photoUrl ?? null) !== currentChristmasPhoto) {
+            const nextPhoto = christmasToSave.photoUrl ?? null;
+            const nextKey = nextPhoto ? parseOwnedProfileMediaUrl(nextPhoto, cardId, "christmas") : null;
+            if (nextPhoto && !nextKey) christmasToSave = { ...christmasToSave, photoUrl: currentChristmasPhoto };
+            else {
+                stagedChristmasKey = nextKey;
+                const oldKey = currentChristmasPhoto ? parseOwnedProfileMediaUrl(currentChristmasPhoto, cardId, "christmas") : null;
+                if (oldKey) removedMediaKeys.push(oldKey);
+            }
+        }
+        statements.push(db.prepare("UPDATE public_profiles SET christmas_json = ?1 WHERE card_id = ?2 AND (?3 IS NULL OR (EXISTS (SELECT 1 FROM staged_media WHERE card_id = ?2 AND storage_key = ?3 AND media_kind = 'profile' AND cleanup_token IS NULL) AND NOT EXISTS (SELECT 1 FROM media_cleanup_queue WHERE card_id = ?2 AND storage_key = ?3)))").bind(serializeChristmasMode(christmasToSave), cardId, stagedChristmasKey));
+        if (stagedChristmasKey) {
+            // Abort the whole save when the staged photo has expired or is being cleaned up.
+            statements.push(db.prepare("INSERT INTO portfolio_projects (id, profile_id, title, category, description, featured, sort_order) SELECT 'christmas-photo-missing', NULL, '', '', '', 0, 0 WHERE changes() = 0"));
+            statements.push(db.prepare("DELETE FROM staged_media WHERE card_id = ?1 AND storage_key = ?2").bind(cardId, stagedChristmasKey));
+        }
+    }
     const incomingPayments = input.receivePayments;
     if (incomingPayments) {
         const oldMethods = await db.prepare("SELECT storage_key FROM payment_methods WHERE profile_id = ?1").bind(existing.id).all<{ storage_key: string }>();
@@ -337,7 +360,7 @@ export async function saveOwnerProfile(cardId: string, input: ProfileFieldsInput
     }
     for (const storageKey of new Set(removedMediaKeys)){
         if (parseMediaKey(storageKey)?.cardId !== cardId) continue;
-        append(db.prepare("INSERT OR IGNORE INTO media_cleanup_queue (storage_key, card_id) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM public_profiles p WHERE p.card_id = ?2 AND (p.profile_image_url = ?3 OR p.cover_image_url = ?3 OR p.business_logo_url = ?3 OR p.resume_storage_key = ?1 OR EXISTS (SELECT 1 FROM payment_methods pm WHERE pm.profile_id = p.id AND pm.storage_key = ?1) OR EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.profile_id = p.id AND pi.storage_key = ?1) OR EXISTS (SELECT 1 FROM portfolio_project_images ppi JOIN portfolio_projects pp ON pp.id = ppi.project_id WHERE pp.profile_id = p.id AND ppi.storage_key = ?1) OR EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid(p.section_content_json) THEN p.section_content_json ELSE '{}' END) AS content WHERE content.type = 'text' AND content.value IN (?1, ?3))))").bind(storageKey, cardId, mediaUrlForKey(storageKey)));
+        append(db.prepare("INSERT OR IGNORE INTO media_cleanup_queue (storage_key, card_id) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM public_profiles p WHERE p.card_id = ?2 AND (p.profile_image_url = ?3 OR p.cover_image_url = ?3 OR p.business_logo_url = ?3 OR p.resume_storage_key = ?1 OR EXISTS (SELECT 1 FROM payment_methods pm WHERE pm.profile_id = p.id AND pm.storage_key = ?1) OR EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.profile_id = p.id AND pi.storage_key = ?1) OR EXISTS (SELECT 1 FROM portfolio_project_images ppi JOIN portfolio_projects pp ON pp.id = ppi.project_id WHERE pp.profile_id = p.id AND ppi.storage_key = ?1) OR json_extract(CASE WHEN json_valid(p.christmas_json) THEN p.christmas_json ELSE '{}' END, '$.photoUrl') = ?3 OR EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid(p.section_content_json) THEN p.section_content_json ELSE '{}' END) AS content WHERE content.type = 'text' AND content.value IN (?1, ?3))))").bind(storageKey, cardId, mediaUrlForKey(storageKey)));
     }
     if (options?.gallery) {
         const galleryStatements = await galleryWriteStatements(cardId, options.gallery, currentGallery, db);

@@ -42,6 +42,8 @@ export interface ChristmasMode {
   /** Show the owner's payment QR codes (the ones turned on) on the welcome page. */
   showQr: boolean;
   accounts: ChristmasAccount[];
+  /** Optional photo of the owner with their ninong or ninang (a media URL this card owns). */
+  photoUrl: string | null;
 }
 
 /** What the public page receives: only what visitors should see. */
@@ -68,15 +70,33 @@ export interface PublicChristmasMode {
   message: string;
   accounts: PublicChristmasAccount[];
   qrCodes: PublicChristmasQr[];
+  photoUrl: string | null;
 }
 
 export function createDefaultChristmasMode(): ChristmasMode {
-  return { enabled: false, greeting: "", displayName: "", message: "", showQr: true, accounts: [] };
+  return { enabled: false, greeting: "", displayName: "", message: "", showQr: true, accounts: [], photoUrl: null };
 }
 
 export function cloneChristmasMode(value: ChristmasMode | null | undefined): ChristmasMode {
   const source = value ?? createDefaultChristmasMode();
   return { ...source, accounts: source.accounts.map((account) => ({ ...account })) };
+}
+
+/** A saved Christmas photo URL: /api/media/profiles/<card>/christmas/<file>.jpg|png */
+export const CHRISTMAS_PHOTO_URL_PATTERN = /^\/api\/media\/profiles\/[A-Za-z0-9_-]{1,80}\/christmas\/[A-Za-z0-9_-]{1,80}\.(?:jpg|png)$/;
+
+/**
+ * Splits a greeting into a big first line and a smaller second line at the
+ * first comma, so "Merry Christmas, Ninong at Ninang!" reads as two short
+ * lines on a phone instead of one wrapped block.
+ */
+export function splitChristmasGreeting(greeting: string): { lead: string; rest: string } {
+  const text = greeting.trim();
+  const index = text.indexOf(",");
+  if (index <= 0 || index >= text.length - 1) return { lead: text, rest: "" };
+  const lead = text.slice(0, index + 1).trim();
+  const rest = text.slice(index + 1).trim();
+  return rest ? { lead, rest } : { lead: text, rest: "" };
 }
 
 const SEPARATORS = /[\s().-]/g;

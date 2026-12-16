@@ -69,6 +69,16 @@ export async function GET(_request: any, context: any) {
                 privateOwnerAccess = true;
             }
         }
+        if (parsed.kind === "christmas") {
+            // Only the saved Christmas photo is served. Visitors see it while
+            // Christmas mode is on; otherwise only the signed-in owner can.
+            if (profile.christmas?.photoUrl !== mediaUrlForKey(storageKey)) return new NextResponse(null, { status: 404, headers: MEDIA_HEADERS });
+            if (!profile.christmas.enabled) {
+                const owner = await requireOwnerRequest(_request, profile.cardId);
+                if (owner instanceof NextResponse) return new NextResponse(null, { status: 404, headers: MEDIA_HEADERS });
+                privateOwnerAccess = true;
+            }
+        }
         if (parsed.kind === "profile" && profile.profileImageUrl !== mediaUrlForKey(storageKey)) return new NextResponse(null, { status: 404, headers: MEDIA_HEADERS });
         if (parsed.kind === "cover" && profile.coverImageUrl !== mediaUrlForKey(storageKey)) return new NextResponse(null, { status: 404, headers: MEDIA_HEADERS });
         if (parsed.kind === "portfolio") {
