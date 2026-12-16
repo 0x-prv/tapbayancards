@@ -6,11 +6,11 @@ import { isSupportedImageType, isWithinImageLimit, COVER_IMAGE_MAX_BYTES, PORTFO
 import { getGalleryUploadBlockers, hasGalleryUploadsInProgress } from "../src/lib/gallery-upload-state.ts";
 
 test("owner editor navigation exposes every supported section and wraps predictably", () => {
-  assert.deepEqual(EDITOR_SECTIONS.map((section) => section.id), ["profile", "appearance", "content", "socials-contact", "privacy-security", "nfc-card", "help-support"]);
-  assert.deepEqual(EDITOR_SECTIONS.map((section) => section.label), ["Profile", "Appearance", "Content", "Contact & Socials", "Account & Privacy", "Your Card", "Help"]);
+  assert.deepEqual(EDITOR_SECTIONS.map((section) => section.id), ["profile", "appearance", "content", "christmas", "socials-contact", "privacy-security", "nfc-card", "help-support"]);
+  assert.deepEqual(EDITOR_SECTIONS.map((section) => section.label), ["Profile", "Appearance", "Content", "Christmas Mode", "Contact & Socials", "Account & Privacy", "Your Card", "Help"]);
   assert.equal(getNextEditorSection("profile", -1), "help-support");
   assert.equal(getNextEditorSection("help-support", 1), "profile");
-  assert.equal(getNextEditorSection("content", 1), "socials-contact");
+  assert.equal(getNextEditorSection("content", 1), "christmas");
 });
 
 test("Manage destinations resolve to focused editor sections and stay selected on direct navigation", () => {

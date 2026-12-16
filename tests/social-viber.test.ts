@@ -85,9 +85,10 @@ test("migration 0035 allows Viber and keeps every saved social row", () => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   const files = readdirSync(new URL("../migrations/", import.meta.url)).filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
-  assert.equal(files.at(-1), "0035_social_viber.sql");
+  const viberIndex = files.indexOf("0035_social_viber.sql");
+  assert.ok(viberIndex >= 0);
   const run = (file: string) => sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
-  files.slice(0, -1).forEach(run);
+  files.slice(0, viberIndex).forEach(run);
 
   sqlite.prepare("INSERT INTO nfc_cards (id,card_code,public_slug,industry_id,status) VALUES (?,?,?,?,?)").run("card-1", "CARD-1", "owner", "freelancer", "active");
   sqlite.prepare("INSERT INTO public_profiles (id,card_id,slug,name,title,business,industry_id,appearance_mode,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)").run("profile-1", "card-1", "owner", "Owner", "Maker", "Studio", "freelancer", "light", "2020-01-01T00:00:00.000Z", "2020-01-01T00:00:00.000Z");

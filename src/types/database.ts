@@ -1,3 +1,4 @@
+import type { ChristmasMode } from "./christmas.ts";
 import type { ImageAdjustment } from "./image-adjustment.ts";
 import type { ProfessionCoverSettings } from "./profession-cover.ts";
 import type { ProfileSectionsConfig, ProfileSectionContent } from "./profile-sections.ts";
@@ -116,6 +117,7 @@ export type ProfileRecord = {
   businessLinks: ProfileBusinessLink[];
   resume: StoredProfileResume | null;
   receivePayments?: ReceivePayments;
+  christmas?: ChristmasMode;
   contactExchangeEnabled?: boolean;
   songOnRepeat?: ProfileSongOnRepeat;
   profileStatus?: ProfileStatus;

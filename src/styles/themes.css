@@ -991,3 +991,48 @@ a.profile-section-navigation-link:hover { color: var(--brand-primary-hover); }
 
 /* On the public profile the social row wraps and centres instead of scrolling. */
 .public-profile-page .profile-social-icons { flex-wrap: wrap; justify-content: center; width: 100%; overflow-x: visible; }
+
+/* Christmas mode: welcome page shown before the profile, and its Manage editor. */
+.christmas-welcome { --xmas-green: #0b3b2e; --xmas-green-deep: #062319; --xmas-gold: #d4af37; --xmas-gold-soft: #f3e3a6; --xmas-cream: #faf8f2; --xmas-red: #b4233c; --xmas-ink: #202823; position: fixed; z-index: 1800; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(120% 70% at 50% 0%, #145a45 0%, var(--xmas-green) 45%, var(--xmas-green-deep) 100%); color: #ffffff; color-scheme: dark; font-family: var(--font-body-family); }
+.christmas-welcome-inner { position: relative; z-index: 1; display: grid; gap: 18px; width: min(100%, 480px); min-height: 100%; margin-inline: auto; padding: calc(var(--safe-top, 0px) + 36px) 18px calc(28px + env(safe-area-inset-bottom, 0px)); align-content: start; }
+.christmas-welcome-header { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.christmas-welcome-photo, .christmas-welcome-badge { display: grid; place-items: center; width: 92px; height: 92px; border: 3px solid var(--xmas-gold); border-radius: 999px; background: var(--xmas-green-deep); color: var(--xmas-gold); object-fit: cover; box-shadow: 0 0 0 6px #d4af3726, 0 14px 40px #00000059; }
+.christmas-welcome-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 11px; border: 1px solid #d4af3780; border-radius: 999px; color: var(--xmas-gold-soft); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.christmas-welcome-header h2 { max-width: 18ch; color: #ffffff; font-family: var(--font-display-family); font-size: clamp(28px, 8vw, 38px); font-weight: 760; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; outline: none; }
+.christmas-welcome-from { color: var(--xmas-gold-soft); font-size: 16px; font-weight: 600; }
+.christmas-welcome-note { padding: 18px; border-radius: 18px; background: var(--xmas-cream); color: var(--xmas-ink); box-shadow: 0 14px 40px #0000004d; }
+.christmas-welcome-note p { white-space: pre-line; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; }
+.christmas-gifts { display: grid; gap: 12px; padding: 16px; border: 1px solid #ffffff26; border-radius: 18px; background: #0000002e; }
+.christmas-gifts h3 { display: flex; align-items: center; gap: 8px; color: var(--xmas-gold-soft); font-size: 15px; font-weight: 740; }
+.christmas-accounts, .christmas-qr-list { display: grid; gap: 10px; }
+.christmas-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 13px 13px 13px 15px; border-left: 4px solid var(--xmas-gold); border-radius: 14px; background: var(--xmas-cream); color: var(--xmas-ink); }
+.christmas-account--gcash { border-left-color: #1f6fde; }
+.christmas-account--maya { border-left-color: #1d9e67; }
+.christmas-account--bank { border-left-color: var(--xmas-red); }
+.christmas-account-copy { display: grid; gap: 2px; min-width: 0; }
+.christmas-account-label { color: #46564d; font-size: 12px; font-weight: 760; letter-spacing: .05em; text-transform: uppercase; }
+.christmas-account-number { color: var(--xmas-ink); font-size: 20px; font-weight: 760; font-variant-numeric: tabular-nums; letter-spacing: .02em; overflow-wrap: anywhere; user-select: all; }
+.christmas-account-name { color: #46564d; font-size: 13px; overflow-wrap: anywhere; }
+.christmas-copy { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--xmas-green); color: #ffffff; font-size: 14px; font-weight: 720; transition: background-color .15s ease, transform .15s ease; }
+.christmas-copy:hover { background: #0f5d44; }
+.christmas-copy:active { transform: scale(.97); }
+.christmas-copy.is-copied { background: var(--xmas-gold); color: var(--xmas-ink); }
+.christmas-copy:focus-visible, .christmas-continue:focus-visible, .christmas-qr-save:focus-visible, .christmas-reopen:focus-visible { outline: 3px solid var(--xmas-gold, #d4af37); outline-offset: 2px; }
+.christmas-qr { display: grid; justify-items: center; gap: 8px; padding: 14px; border-radius: 14px; background: var(--xmas-cream); color: var(--xmas-ink); }
+.christmas-qr img { width: min(100%, 240px); aspect-ratio: 1; padding: 6px; border-radius: 10px; background: #ffffff; object-fit: contain; }
+.christmas-qr-save { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid #dce3dc; border-radius: 12px; color: var(--xmas-green); font-size: 14px; font-weight: 700; }
+.christmas-gifts-warning { color: #ffffffb3; font-size: 12px; line-height: 1.5; text-align: center; }
+.christmas-continue { min-height: 52px; margin-top: 4px; border-radius: 14px; background: var(--xmas-gold); color: var(--xmas-ink); font-size: 16px; font-weight: 760; box-shadow: 0 10px 30px #00000040; }
+.christmas-continue:hover { background: #e2c765; }
+.christmas-snow { position: fixed; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; }
+.christmas-snow span { position: absolute; top: -12px; border-radius: 999px; background: #ffffff; opacity: .7; animation-name: christmas-snowfall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes christmas-snowfall { from { transform: translate3d(0, -12px, 0); } to { transform: translate3d(24px, 105vh, 0); } }
+@media (prefers-reduced-motion: reduce) { .christmas-snow { display: none; } .christmas-copy { transition: none; } }
+.christmas-reopen { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-bottom: 12px; padding: 0 16px; border: 1px solid #d4af3799; border-radius: 14px; background: #0b3b2e; color: #ffffff; font-size: 14px; font-weight: 720; }
+.christmas-reopen svg { color: #d4af37; }
+.christmas-account-list { display: grid; gap: 12px; }
+.christmas-account-row { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.christmas-account-types { display: flex; gap: 6px; }
+.christmas-account-types button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); color: var(--text-primary); font-size: 14px; font-weight: 650; }
+.christmas-account-types button.is-selected { border-color: var(--brand-primary); background: var(--brand-primary); color: var(--text-on-dark); }
+.receive-payments--christmas { padding-top: 4px; border-top: 0; }

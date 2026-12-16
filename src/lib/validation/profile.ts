@@ -6,6 +6,7 @@ import { PROFILE_PHOTO_STYLES, DEFAULT_PROFILE_PHOTO_STYLE } from "@/types/profi
 import { PROFESSION_COVER_IDS, PROFESSION_COVER_MODES } from "@/types/profession-cover";
 import { profileSectionContentSchema, profileSectionsConfigSchema } from "@/lib/validation/profile-sections";
 import { PROFILE_IDENTITY_LIMITS, PROFILE_TYPES } from "@/types/profile-identity";
+import { christmasModeSchema } from "./christmas.ts";
 import { PAYMENT_METHODS, PROFILE_STATUS_DURATIONS, PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 export const receivePaymentsSchema = z.object({
     enabled: z.boolean(),
@@ -123,6 +124,7 @@ export const profileFieldsSchema = z.object({
     }).strict()).max(20).default([]),
     resume: z.object({ storageKey: z.string().regex(/^profiles\/[A-Za-z0-9_-]+\/resume\/[a-f0-9]{64}\.pdf$/i), fileName: z.string().trim().min(1).max(180), title: z.string().trim().max(120).default(""), isPublic: z.boolean().default(false) }).strict().nullable().default(null),
     receivePayments: receivePaymentsSchema,
+    christmas: christmasModeSchema.optional(),
     songOnRepeat: songOnRepeatSchema.optional(),
     profileStatus: profileStatusSchema.optional()
 });

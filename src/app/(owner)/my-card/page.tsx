@@ -56,6 +56,7 @@ export default async function MyCardPage({ searchParams }: { searchParams: Promi
         businessServices: profile.businessServices,
         businessLinks: profile.businessLinks,
         receivePayments: profile.receivePayments,
+        christmas: profile.christmas,
         socials: socialRows.flatMap((item) => isSocialPlatform(item.platform) ? [
                 { platform: item.platform, url: item.url, enabled: item.enabled }
             ] : []),

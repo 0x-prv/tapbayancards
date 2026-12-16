@@ -10,6 +10,7 @@ import { PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 import { isProfileSectionEnabled } from "@/lib/profile-sections";
 import { listPublicGalleryPreview } from "@/lib/db/gallery";
 import { listPublicReviews } from "@/lib/db/reviews";
+import { toPublicChristmasMode } from "@/lib/validation/christmas";
 
 /**
  * The profile and its card are read in parallel, and React's request cache shares
@@ -99,6 +100,7 @@ export async function loadPublicProfilePage(slug: string, options: { includeProj
       businessLinks: profile.businessLinks,
       resume: profile.resume ? { fileName: profile.resume.fileName, title: profile.resume.title, isPublic: profile.resume.isPublic } : undefined,
       receivePayments: profile.receivePayments?.enabled ? { enabled: true, methods: profile.receivePayments.methods.filter((method) => method.enabled).map(({ method, imageUrl, bankName }) => ({ method, imageUrl, enabled: true, bankName })) } : undefined,
+      christmasWelcome: toPublicChristmasMode(profile.christmas, profile.name, profile.receivePayments?.methods),
       songOnRepeat: profile.songOnRepeat?.enabled && profile.songOnRepeat.title.trim() ? { ...profile.songOnRepeat } : undefined,
       profileStatus: (() => {
         const status = profile.profileStatus;

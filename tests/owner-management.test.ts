@@ -7,7 +7,7 @@ import { PROFILE_SECTION_REGISTRY } from "../src/types/profile-sections.ts";
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("owner management has the unified menu order and redirects legacy Sections navigation", () => {
-  assert.deepEqual(EDITOR_SECTIONS.map(({ id }) => id), ["profile", "appearance", "content", "socials-contact", "privacy-security", "nfc-card", "help-support"]);
+  assert.deepEqual(EDITOR_SECTIONS.map(({ id }) => id), ["profile", "appearance", "content", "christmas", "socials-contact", "privacy-security", "nfc-card", "help-support"]);
   const dashboard = source("../src/components/owner/owner-dashboard.tsx");
   assert.match(dashboard, /section\.id === "help-support" \? <Link href="\/my-card\/leads"[\s\S]*?<\/Link> : null\}[\s\S]*?<button key=\{section\.id\}/);
   assert.match(dashboard, /Edit, organize and show your sections/);

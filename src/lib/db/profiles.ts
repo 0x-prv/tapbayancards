@@ -3,6 +3,7 @@ import type { PortfolioProjectRecord, ProfileRecord } from "../../types/database
 import type { ProfileFieldsInput } from "../validation/profile.ts";
 import { requireDatabase, newDatabaseId } from "./client.ts";
 import { calculateProfileStatusExpiry } from "../validation/profile.ts";
+import { readStoredChristmasMode, serializeChristmasMode } from "../validation/christmas.ts";
 import type { SocialLinkInput } from "../validation/social.ts";
 import { socialStatements, listSocialLinks } from "./social-links.ts";
 import {
@@ -121,6 +122,7 @@ const mapProfile = (row: ProfileRow): ProfileRecord => {
       ? { storageKey: row.resume_storage_key, fileName: row.resume_file_name, title: row.resume_title ?? "", isPublic: row.resume_is_public === 1 }
       : null,
     receivePayments: { enabled: false, methods: [] },
+    christmas: readStoredChristmasMode(row.christmas_json),
     contactExchangeEnabled: row.contact_exchange_enabled === 1,
     ctaLabel: row.cta_label,
     ctaUrl: row.cta_url,
@@ -265,6 +267,9 @@ export async function saveOwnerProfile(cardId: string, input: ProfileFieldsInput
         db.prepare("DELETE FROM social_links WHERE profile_id = ?1").bind(existing.id),
         ...socialStatements(existing.id, links, db)
     ];
+    // Christmas mode is saved only when the editor sends it, so an older editor
+    // (or any save without it) keeps what is stored.
+    if (input.christmas) statements.push(db.prepare("UPDATE public_profiles SET christmas_json = ?1 WHERE card_id = ?2").bind(serializeChristmasMode(input.christmas), cardId));
     const incomingPayments = input.receivePayments;
     if (incomingPayments) {
         const oldMethods = await db.prepare("SELECT storage_key FROM payment_methods WHERE profile_id = ?1").bind(existing.id).all<{ storage_key: string }>();

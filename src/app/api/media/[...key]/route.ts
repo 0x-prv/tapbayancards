@@ -8,7 +8,7 @@ import { getMediaObject, mediaUrlForKey, parseMediaKey, MissingR2BindingError } 
 import { MEDIA_HEADERS, NO_STORE_HEADERS } from "@/lib/security/headers";
 import { requireOwnerRequest } from "@/lib/auth/owner-guard";
 import { isProfileSectionEnabled } from "@/lib/profile-sections";
-import { isPaymentQrPubliclyEnabled } from "@/lib/payment-qr-access";
+import { isPaymentQrPubliclyEnabled, isPaymentQrShownForChristmas } from "@/lib/payment-qr-access";
 import { getGalleryPhotoByStorageKey, getStagedGalleryMedia } from "@/lib/db/gallery";
 export async function GET(_request: any, context: any) {
     const { key: segments } = await context.params;
@@ -27,7 +27,7 @@ export async function GET(_request: any, context: any) {
         if (!card || card.status !== "active") return new NextResponse(null, { status: 404, headers: responseHeaders });
         if (!profile) return new NextResponse(null, { status: 404, headers: responseHeaders });
         if (parsed.kind === "payment-qr") {
-            const publiclyEnabled = isPaymentQrPubliclyEnabled(profile.receivePayments, storageKey);
+            const publiclyEnabled = isPaymentQrPubliclyEnabled(profile.receivePayments, storageKey) || isPaymentQrShownForChristmas(profile.christmas, profile.receivePayments, storageKey);
             let ownerOnly = false;
             if (!publiclyEnabled) {
                 const owner = await requireOwnerRequest(_request, profile.cardId);

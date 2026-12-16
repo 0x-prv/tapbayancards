@@ -8,6 +8,7 @@ import { portfolioProjectSchema } from "@/lib/validation/upload";
 import { SOCIAL_PLATFORMS, validateSocialUrl } from "@/types/social";
 import type { GalleryAlbum } from "@/types/gallery";
 import type { ProfileStatus, PublicPortfolioProject, PublicProfile, PublicSocialLink } from "@/types/profile";
+import { cloneChristmasMode, getChristmasAccountNumberError, type ChristmasMode } from "@/types/christmas";
 
 export type GalleryPhotoDraft = { id: string; imageUrl: string; caption?: string; sortOrder?: number; staged?: boolean };
 export type GalleryAlbumDraft = Omit<GalleryAlbum, "photos"> & { photos: GalleryPhotoDraft[] };
@@ -36,6 +37,8 @@ export type ProfileDraft = Omit<
   | "profilePhotoShape"
   | "profilePhotoSoftFade"
   | "receivePayments"
+  | "christmas"
+  | "christmasWelcome"
 > & {
   ctaEnabled: boolean;
   socials: PublicSocialLink[];
@@ -56,6 +59,8 @@ export type ProfileDraft = Omit<
   profilePhotoShape: NonNullable<PublicProfile["profilePhotoShape"]>;
   profilePhotoSoftFade: boolean;
   receivePayments: NonNullable<PublicProfile["receivePayments"]>;
+  /** Always set by toProfileDraft; optional so drafts built elsewhere stay valid. */
+  christmas?: ChristmasMode;
   gallery: GalleryAlbumDraft[];
 };
 
@@ -72,7 +77,8 @@ export type FieldErrors = Partial<
     | "businessDetails"
     | "content"
     | "contentSection"
-    | "portfolio",
+    | "portfolio"
+    | "christmas",
     string
   >
 > & {
@@ -83,6 +89,7 @@ export type EditorSectionId =
   | "profile"
   | "appearance"
   | "content"
+  | "christmas"
   | "socials-contact"
   | "privacy-security"
   | "nfc-card"
@@ -96,6 +103,7 @@ export const EDITOR_SECTIONS: ReadonlyArray<{ id: EditorSectionId; label: string
     { id: "profile", label: "Profile" },
     { id: "appearance", label: "Appearance" },
     { id: "content", label: "Content" },
+    { id: "christmas", label: "Christmas Mode" },
     { id: "socials-contact", label: "Contact & Socials" },
     { id: "privacy-security", label: "Account & Privacy" },
     { id: "nfc-card", label: "Your Card" },
@@ -173,6 +181,7 @@ export function toProfileDraft(profile: PublicProfile, gallery: GalleryAlbumDraf
         businessServices: profile.businessServices ?? [],
         businessLinks: profile.businessLinks ?? [],
         resume: profile.resume ? { ...profile.resume, storageKey: "" } : undefined,
+        christmas: cloneChristmasMode(profile.christmas),
         receivePayments: profile.receivePayments ? { enabled: profile.receivePayments.enabled, methods: profile.receivePayments.methods.map((method: any) => ({ ...method, storageKey: "storageKey" in method && typeof method.storageKey === "string" ? method.storageKey : "" })) } : { enabled: false, methods: [] },
         profileStatus: profile.profileStatus ? { ...profile.profileStatus, music: { ...profile.profileStatus.music } } : { enabled: false, type: null, text: "", icon: "briefcase", duration: "24-hours", expiresAt: null, changed: false, music: profile.songOnRepeat ? { ...profile.songOnRepeat } : { enabled: false, title: "", artist: "", url: "" } },
         gallery: gallery.map((album) => ({ ...album, photos: album.photos.map((photo: any) => ({ ...photo })) }))
@@ -222,6 +231,8 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
         errors.content = `${sectionNames[String(collection) as keyof typeof sectionNames] ?? "This section"}: ${detail}`;
     }
     if (draft.portfolio.length > 30 || draft.portfolio.some((project: any) => !portfolioProjectSchema.safeParse({ title: project.title, category: project.category || "General", description: project.description ?? "", projectDate: project.projectDate ?? "", externalUrl: project.externalUrl ?? "", featured: Boolean(project.featured), sortOrder: project.sortOrder ?? 0 }).success)) errors.portfolio = "Complete each project title and use valid dates and http:// or https:// project links.";
+    const christmasError = getChristmasDraftError(draft.christmas);
+    if (christmasError) errors.christmas = christmasError;
     const socialErrors: Record<string, string> = {};
     draft.socials.forEach((social: any) => {
         if (social.enabled || social.url.trim()) {
@@ -231,4 +242,16 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
     });
     if (Object.keys(socialErrors).length) errors.socials = socialErrors;
     return errors;
+}
+
+/** First problem in the Christmas mode settings, in words the owner can act on. */
+export function getChristmasDraftError(christmas: ChristmasMode | undefined): string | undefined {
+    if (!christmas) return undefined;
+    for (const [index, account] of christmas.accounts.entries()) {
+        const position = christmas.accounts.length > 1 ? `Gift account ${index + 1}: ` : "Gift account: ";
+        if (account.type === "bank" && !account.bankName.trim()) return `${position}add the bank name.`;
+        const numberError = getChristmasAccountNumberError(account.type, account.accountNumber);
+        if (numberError) return `${position}${numberError.charAt(0).toLowerCase()}${numberError.slice(1)}`;
+    }
+    return undefined;
 }

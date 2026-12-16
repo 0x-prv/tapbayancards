@@ -1,5 +1,5 @@
 "use client";
-import { AlertCircle, ArrowLeft, ArrowUpRight, Copy, FileText, LogOut, ShieldCheck, UserRound, CircleHelp, CreditCard, ContactRound, Palette, Inbox } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, Copy, FileText, LogOut, ShieldCheck, UserRound, CircleHelp, CreditCard, ContactRound, Palette, Inbox, Gift } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -26,10 +26,12 @@ import { TapbayanLogo } from "@/components/brand/tapbayan-logo";
 import { normalizePaymentQr } from "@/lib/payment-qr-client";
 import { GalleryEditor } from "@/components/editor/gallery-editor";
 import { ReviewsModeration } from "@/components/owner/reviews-moderation";
+import { ChristmasEditor } from "@/components/editor/christmas-editor";
+import { cloneChristmasMode } from "@/types/christmas";
 type NewPortfolioProjectDraft = { title: string; category: string; description: string; projectDate: string; externalUrl: string; featured: boolean };
 const EMPTY_NEW_PORTFOLIO_PROJECT: NewPortfolioProjectDraft = { title: "", category: "General", description: "", projectDate: "", externalUrl: "", featured: false };
-const sectionIcons = { profile: UserRound, appearance: Palette, content: FileText, "socials-contact": ContactRound, "privacy-security": ShieldCheck, "nfc-card": CreditCard, "help-support": CircleHelp };
-const sectionDescriptions = { profile: "Your name, job title and photo", appearance: "Theme, cover art and photo style", content: "Edit, organize and show your sections", "socials-contact": "Phone, email and social links", "privacy-security": "Sign-in, Google and visibility", "nfc-card": "Share your card and check taps", "help-support": "Guides and getting in touch" };
+const sectionIcons = { profile: UserRound, appearance: Palette, content: FileText, christmas: Gift, "socials-contact": ContactRound, "privacy-security": ShieldCheck, "nfc-card": CreditCard, "help-support": CircleHelp };
+const sectionDescriptions = { profile: "Your name, job title and photo", appearance: "Theme, cover art and photo style", content: "Edit, organize and show your sections", christmas: "Greeting and gift accounts for your ninong and ninang", "socials-contact": "Phone, email and social links", "privacy-security": "Sign-in, Google and visibility", "nfc-card": "Share your card and check taps", "help-support": "Guides and getting in touch" };
 export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume, initialGallery = [], initialSection, initialContentSection, cardStatus = "active", contactExchangeEnabled = false, unreadLeadCount = 0 }: any) {
     const router = useRouter();
     const selectedSection = initialSection ?? "profile";
@@ -70,7 +72,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, methods: current.receivePayments.methods.map((item: any) => item.method === method ? { ...item, ...changes } : item) } }));
         setStatus(undefined);
     }
-    function selectPaymentFile(method: any, file: any) {
+    function selectPaymentFile(method: any, file: any, options?: { enable?: boolean }) {
         if (!file) return;
         if (file.size > 32 * 1024 * 1024) {
             setStatus(getEditorStatus("error", "This image is too large to process. Choose another screenshot."));
@@ -90,7 +92,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
             }
             return { ...current, [method]: { method, file, preview } };
         });
-        setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, methods: current.receivePayments.methods.some((item: any) => item.method === method) ? current.receivePayments.methods : [...current.receivePayments.methods, { method, imageUrl: "", storageKey: "", enabled: false }] } }));
+        setDraft((current: any) => ({ ...current, receivePayments: { ...current.receivePayments, methods: current.receivePayments.methods.some((item: any) => item.method === method) ? current.receivePayments.methods : [...current.receivePayments.methods, { method, imageUrl: "", storageKey: "", enabled: Boolean(options?.enable) }] } }));
         setStatus(undefined);
     }
     function updatePaymentConfig(changes: any) {
@@ -306,6 +308,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
     function sectionForErrors(nextErrors: any) {
         if (nextErrors.name || nextErrors.title || nextErrors.business) return "profile";
         if (nextErrors.phone || nextErrors.email || nextErrors.socials) return "socials-contact";
+        if (nextErrors.christmas) return "christmas";
         if (nextErrors.ctaLabel || nextErrors.ctaUrl || nextErrors.expertise || nextErrors.businessDetails || nextErrors.content || nextErrors.portfolio) return "content";
         return "profile";
     }
@@ -356,7 +359,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
             else if (nextErrors.portfolio) setSelectedContentId("projects");
             else if (nextErrors.contentSection) setSelectedContentId(nextErrors.contentSection);
             setWorkspaceMode("editor");
-            setStatus(getEditorStatus("warning", "Review the highlighted fields before saving."));
+            setStatus(getEditorStatus("warning", nextErrors.christmas && Object.keys(nextErrors).length === 1 ? nextErrors.christmas : "Review the highlighted fields before saving."));
             return;
         }
         saveLock.current = true;
@@ -495,6 +498,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
                         businessLinks: draft.businessLinks,
                         resume: nextResume,
                         ...draft.receivePayments.enabled || paymentMethods.length || hasSavedPaymentConfig ? { receivePayments: { enabled: draft.receivePayments.enabled, methods: paymentMethods } } : {},
+                        christmas: cloneChristmasMode(draft.christmas),
                         contact: { phone: draft.phone, email: draft.email },
                         cta: draft.ctaEnabled ? draft.cta : null
                     },
@@ -786,6 +790,21 @@ function EditorSection({ section, props, info }: any) {
               onPaymentFile={props.selectPaymentFile}
               onRemovePayment={props.removePaymentMethod}
             />;
+        case "christmas": return <ChristmasEditor
+              value={cloneChristmasMode(props.draft.christmas)}
+              profileName={props.draft.name}
+              error={props.errors.christmas}
+              onChange={(value: any) => props.updateDraft("christmas", value)}
+              qrSettings={<ReceivePaymentsSettings
+                variant="christmas"
+                draft={props.draft}
+                pendingFiles={props.pendingPaymentFiles}
+                onToggle={(enabled: any) => props.updatePaymentConfig({ enabled })}
+                onChange={props.updatePaymentMethod}
+                onFile={(method: any, file: any) => props.selectPaymentFile(method, file, { enable: true })}
+                onRemove={props.removePaymentMethod}
+              />}
+            />;
         case "nfc-card": return <NfcCardPanel status={info.cardStatus} url={info.publicUrl} copied={info.copied} onCopy={info.onCopy} />;
         case "help-support": return <HelpPanel />;
         case "content": return null;
@@ -930,7 +949,8 @@ function PrivacySecurityPanel({ draft, navigateTo, onLogout, contactExchangeEnab
       </p>
     </section>;
 }
-function ReceivePaymentsSettings({ draft, pendingFiles, onToggle, onChange, onFile, onRemove }: any) {
+function ReceivePaymentsSettings({ draft, pendingFiles, onToggle, onChange, onFile, onRemove, variant = "profile" }: any) {
+    const christmas = variant === "christmas";
     const labels = { gcash: "GCash", maya: "Maya", "bank-transfer": "Bank Transfer", "qr-ph": "QR Ph" };
     const ids = [
         "gcash",
@@ -938,16 +958,17 @@ function ReceivePaymentsSettings({ draft, pendingFiles, onToggle, onChange, onFi
         "bank-transfer",
         "qr-ph"
     ];
-    return <section className="receive-payments" aria-labelledby="receive-payments-heading">
-      <h2 id="receive-payments-heading" className="font-semibold">Receive Payments</h2>
-      <div className="receive-payment-master">
+    return <section className={`receive-payments${christmas ? " receive-payments--christmas" : ""}`} aria-labelledby="receive-payments-heading">
+      <h2 id="receive-payments-heading" className="font-semibold">{christmas ? "QR codes for gifts" : "Receive Payments"}</h2>
+      {christmas ? <p className="receive-payment-note">These are the same QR codes as Receive Payments in Account &amp; Privacy. Changes here update both.</p> : null}
+      {christmas ? null : <div className="receive-payment-master">
         <div>
           <h3 className="font-medium">Accept payments</h3>
           <p>Let people send you money using your payment QR codes.</p>
         </div>
         <label className="sr-only" htmlFor="receive-payments-toggle">Accept payments</label>
         <input id="receive-payments-toggle" type="checkbox" checked={draft.receivePayments.enabled} onChange={(event) => onToggle(event.target.checked)} />
-      </div>
+      </div>}
       <div className="receive-payment-rows">
         {ids.map((id) => {
                     const method = draft.receivePayments.methods.find((item: any) => item.method === id);
@@ -1007,9 +1028,11 @@ function ReceivePaymentsSettings({ draft, pendingFiles, onToggle, onChange, onFi
         </div>;
                 })}
       </div>
-      <p className="receive-payment-note">
+      {christmas ? <p className="receive-payment-note">
+        Only QR codes that are switched on are shown on your Christmas page. Anyone who opens it can view and save them. Tapbayan checks only that an image contains a readable QR code; it does not verify the payment provider or recipient.
+      </p> : <p className="receive-payment-note">
         Upload your payment QR code or a screenshot from your phone. Only enabled QR codes will be visible to visitors. Anyone who visits your card can view and save your enabled payment QR codes. Disabling a QR prevents future access through Tapbayan but cannot remove copies visitors already saved. Tapbayan checks only that an image contains a readable QR code; it does not verify the payment provider or recipient.
-      </p>
+      </p>}
     </section>;
 }
 function ContactExchangeSettingsPanel({ initialEnabled }: any) {

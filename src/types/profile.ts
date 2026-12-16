@@ -1,3 +1,4 @@
+import type { ChristmasMode, PublicChristmasMode } from "./christmas.ts";
 import type { IndustryId } from "./theme.ts";
 import type { SocialPlatform } from "./social.ts";
 import type { ImageAdjustment } from "./image-adjustment.ts";
@@ -226,6 +227,10 @@ export interface PublicProfile {
   businessLinks?: ProfileBusinessLink[];
   resume?: PublicProfileResume | null;
   receivePayments?: ReceivePayments | null;
+  /** Owner-editable Christmas mode settings (Manage only; never sent to visitors). */
+  christmas?: ChristmasMode | null;
+  /** The Christmas welcome page as visitors see it; present only while Christmas mode is on. */
+  christmasWelcome?: PublicChristmasMode;
   contactExchangeEnabled?: boolean;
   cta?: ProfileCta | null;
   socials?: PublicSocialLink[];

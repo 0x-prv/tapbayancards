@@ -18,6 +18,7 @@ import { headers } from "next/headers";
 import { recordProfileView } from "@/lib/db/profile-views";
 import { ContactExchangeButton } from "@/components/profile/contact-exchange-button";
 import { PaymentSheet } from "@/components/profile/payment-sheet";
+import { ChristmasWelcome } from "@/components/profile/christmas-welcome";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export async function generateMetadata({ params }: any) {
@@ -79,6 +80,7 @@ export default async function PublicCardPage({ params }: any) {
     const vcardFilename = sanitizeVCardFilename(profile.name);
     return <PublicProfileView key={`${profile.slug}:${appearanceMode}`} isOwner={isOwner} slug={profile.slug} title={profile.name} appearanceMode={appearanceMode}>
       <div className="public-profile-content">
+        {profile.christmasWelcome ? <ChristmasWelcome slug={profile.slug} welcome={profile.christmasWelcome} profileImageUrl={profile.profileImageUrl} /> : null}
         <ProfileHeader profile={profile} theme={theme} viewCount={publicViewCount} />
         <SocialLinks profile={profile} />
         {contactActions.some((action) => action.kind === "save") || loaded.contactExchangeEnabled || profile.receivePayments?.enabled && profile.receivePayments.methods.length > 0 ? <section
