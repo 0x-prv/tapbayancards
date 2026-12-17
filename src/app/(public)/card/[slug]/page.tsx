@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getOptionalOwnerPageSession } from "@/lib/auth/owner-session";
 import { getIndustryTheme } from "@/lib/themes";
-import { TapbayanLogo } from "@/components/brand/tapbayan-logo";
+import { ProfileMenu } from "@/components/profile/profile-menu";
+import { buildProfileMenuGroups } from "@/lib/profile-menu";
 import { buildVCardDataUrl, sanitizeVCardFilename } from "@/lib/vcard";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { PublicProfileView } from "@/components/profile/public-profile-view";
@@ -93,9 +94,7 @@ export default async function PublicCardPage({ params }: any) {
         </section> : null}
         <ProfileSectionContent profile={profile} vcardUrl={vcardUrl} vcardFilename={vcardFilename} />
         <footer className="public-profile-footer">
-          <Link href={`/card/${encodeURIComponent(profile.slug)}`} aria-label={`${profile.name} Tapbayan Cards profile`}>
-            <TapbayanLogo className="h-11 w-[58px]" alt="Powered by Tapbayan Cards" appearance={appearanceMode} />
-          </Link>
+          <ProfileMenu groups={buildProfileMenuGroups(profile.slug, profile.identity, sections)} />
         </footer>
       </div>
       <LegacySectionHashRedirect slug={profile.slug} sectionIds={sections.map((section) => section.id)} />

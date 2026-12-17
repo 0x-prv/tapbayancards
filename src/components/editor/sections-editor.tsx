@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { nanoid } from "nanoid";
 import { GripVertical, Trash2, Plus, Check } from "lucide-react";
 import { ReorderButtons } from "@/components/editor/reorder-buttons";
-import { GAMING_ID_LIMIT, moveSectionEntry, PROFILE_SECTION_ICONS, SUGGESTED_GAMES, WEEK_DAYS, type GamingIdEntry } from "@/types/profile-sections";
+import { GAMING_ID_LIMIT, groupSectionsByProfileType, moveSectionEntry, moveSectionWithinGroup, PROFILE_SECTION_ICONS, SUGGESTED_GAMES, WEEK_DAYS, type GamingIdEntry, type ProfileSectionItem } from "@/types/profile-sections";
+import { normalizeProfileIdentity, PROFILE_TYPE_LABELS } from "@/types/profile-identity";
 import { hasProfileSectionContent } from "@/lib/profile-sections";
 import { ProfileSectionIconView } from "@/components/profile/profile-section-navigation";
 const iconLabels = {
@@ -138,7 +139,13 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
         ].sort((a, b) => a.order - b.order), [
         config.sections
     ]);
-    const [showAllSections, setShowAllSections] = useState(false);
+    // The list is split by the profile type chosen in Profile: the sections for
+    // that type come first, the rest stay folded under "Other sections". This
+    // only groups the owner's list; the saved order and the public card are
+    // never changed by it.
+    const profileTypes = normalizeProfileIdentity(draft?.identity).profileTypes;
+    const groups = groupSectionsByProfileType(ordered, profileTypes);
+    const [showOtherSections, setShowOtherSections] = useState(() => Boolean(selectedContentId && groups.other.some((section) => section.id === selectedContentId)));
     const [editingSectionId, setEditingSectionId] = useState(selectedContentId ?? null);
     const expandedEditorRef = useRef<any>(null);
     useEffect(() => {
@@ -154,32 +161,26 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
     function updateSection(id: any, updates: any) {
         onConfigChange({ ...config, sections: config.sections.map((section: any) => section.id === id ? { ...section, ...updates } : section) });
     }
-    const visibleSections = showAllSections ? ordered : [
-        ...ordered.slice(0, 6),
-        ...editingSectionId && ordered.findIndex((section) => section.id === editingSectionId) >= 6 ? [
-            ordered.find((section) => section.id === editingSectionId)
-        ] : []
-    ];
+    const shownGroups = showOtherSections ? [groups.forType, groups.other] : [groups.forType];
     const rowRefs = useRef(new Map<string, HTMLLIElement>());
     const dragRef = useRef<{ id: string; pointerId: number; lastY: number } | null>(null);
     const [draggingId, setDraggingId] = useState<string | null>(null);
-    const latest = useRef({ ordered, visibleSections, config, onConfigChange });
+    const latest = useRef({ ordered, shownGroups, config, onConfigChange });
     useEffect(() => {
-        latest.current = { ordered, visibleSections, config, onConfigChange };
+        latest.current = { ordered, shownGroups, config, onConfigChange };
     });
-    /* Moves a section within the rows currently shown, keeping hidden (collapsed) rows in their slots. */
+    /*
+     * Moves a section within its own group of rows (sections for this profile
+     * type, or other sections). Each group keeps the saved order, so swapping
+     * two rows of a group swaps only their slots and every other section,
+     * shown or folded, stays where it was.
+     */
     function moveVisibleSection(id: string, direction: number) {
-        const { ordered: all, visibleSections: shown, onConfigChange: change } = latest.current;
-        const visible = shown.filter(Boolean);
-        const from = visible.findIndex((section) => section.id === id);
-        const to = from + direction;
-        if (from < 0 || to < 0 || to >= visible.length) return false;
-        const nextVisible = [...visible];
-        [nextVisible[from], nextVisible[to]] = [nextVisible[to], nextVisible[from]];
-        const visibleIds = new Set(visible.map((section) => section.id));
-        let cursor = 0;
-        const next = all.map((section) => visibleIds.has(section.id) ? nextVisible[cursor++] : section);
-        change({ version: 1, sections: next.map((section, order) => ({ ...section, order })) });
+        const { ordered: all, shownGroups: shown, onConfigChange: change } = latest.current;
+        const visible = shown.find((group) => group.some((section) => section.id === id)) ?? [];
+        const next = moveSectionWithinGroup(all, visible, id, direction);
+        if (!next) return false;
+        change({ version: 1, sections: next });
         return true;
     }
     useEffect(() => {
@@ -188,7 +189,7 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
         function reorderToPointer(clientY: number) {
             const drag = dragRef.current;
             if (!drag) return;
-            const visible = latest.current.visibleSections.filter(Boolean);
+            const visible = latest.current.shownGroups.find((group) => group.some((section) => section.id === drag.id)) ?? [];
             const index = visible.findIndex((section) => section.id === drag.id);
             const previous = visible[index - 1] && rowRefs.current.get(visible[index - 1].id)?.getBoundingClientRect();
             const next = visible[index + 1] && rowRefs.current.get(visible[index + 1].id)?.getBoundingClientRect();
@@ -254,7 +255,6 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
         const item = { id, type: "custom", title: "Custom Section", icon: "star", enabled: true, order: ordered.length };
         onConfigChange({ version: 1, sections: [...ordered, item] });
         onContentChange({ ...content, customSections: [...content.customSections, { id, text: "", links: [] }] });
-        if (ordered.length >= 6) setShowAllSections(true);
         setEditingSectionId(id);
     }
     function deleteCustomSection(id: any) {
@@ -263,21 +263,11 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
         onConfigChange({ version: 1, sections: next });
         onContentChange({ ...content, customSections: content.customSections.filter((section: any) => section.id !== id) });
     }
-    return <div className="sections-editor" aria-label="Sections and navigation editor">
-      {mode === "configuration" ? <section aria-label="Sections and navigation">
-        <div className="sections-editor-toolbar">
-          <h2 className="sections-editor-count">Your sections</h2>
-          <span className="sections-editor-visible-count">
-            {visibleCount}
-            {" visible"}
-          </span>
-        </div>
-        <ol className={`section-config-list${draggingId ? " is-sorting" : ""}`}>
-          {visibleSections.map((section) => {
-                            const hasContent = draft ? hasProfileSectionContent(draft, section.type, section.id, { gallery: Boolean(draft.gallery.some((album: any) => album.photos.length)) }) : false;
-                            const status = !hasContent ? "No content yet" : section.enabled ? "Visible to visitors" : "Hidden";
-                            const isEditing = editingSectionId === section.id;
-                            return <li className={`section-config-row${section.enabled ? " is-enabled" : " is-disabled"}${draggingId === section.id ? " is-dragging" : ""}`} key={section.id} ref={(node) => { if (node) rowRefs.current.set(section.id, node); else rowRefs.current.delete(section.id); }}>
+    function renderSectionRow(section: ProfileSectionItem, inOtherGroup: boolean) {
+        const hasContent = draft ? hasProfileSectionContent(draft, section.type, section.id, { gallery: Boolean(draft.gallery.some((album: any) => album.photos.length)) }) : false;
+        const status = !hasContent ? "No content yet" : section.enabled ? inOtherGroup ? "Still visible to visitors" : "Visible to visitors" : "Hidden";
+        const isEditing = editingSectionId === section.id;
+        return <li className={`section-config-row${section.enabled ? " is-enabled" : " is-disabled"}${draggingId === section.id ? " is-dragging" : ""}`} key={section.id} ref={(node) => { if (node) rowRefs.current.set(section.id, node); else rowRefs.current.delete(section.id); }}>
             <div className="section-config-main">
               <div className="section-reorder-controls">
                 <button type="button" className="section-drag-handle" aria-label={`Reorder ${section.title}. Drag, or use the up and down arrow keys.`} aria-pressed={draggingId === section.id} onPointerDown={(event) => startDrag(event, section.id)} onKeyDown={(event) => handleKeyboardMove(event, section.id)} onContextMenu={(event) => event.preventDefault()}>
@@ -327,11 +317,34 @@ export function SectionsEditor({ config, content, onConfigChange, onContentChang
               </button>
             </div> : null}
           </li>;
-                        })}
+    }
+    const otherStillVisible = draft ? groups.other.filter((section) => section.enabled && hasProfileSectionContent(draft, section.type, section.id, { gallery: Boolean(draft.gallery.some((album: any) => album.photos.length)) })).length : 0;
+    const typeLabel = profileTypes.map((type) => PROFILE_TYPE_LABELS[type]).join(" + ");
+    return <div className="sections-editor" aria-label="Sections and navigation editor">
+      {mode === "configuration" ? <section aria-label="Sections and navigation">
+        <div className="sections-editor-toolbar">
+          <h2 className="sections-editor-count">Sections for {typeLabel}</h2>
+          <span className="sections-editor-visible-count">
+            {visibleCount}
+            {" visible"}
+          </span>
+        </div>
+        <ol className={`section-config-list${draggingId ? " is-sorting" : ""}`}>
+          {groups.forType.map((section) => renderSectionRow(section, false))}
         </ol>
-        {ordered.length > 6 ? <button type="button" className="sections-expand-button" onClick={() => setShowAllSections(!showAllSections)}>
-          {showAllSections ? "Show Less" : "View All Sections"}
-        </button> : null}
+        <p className="sections-type-note">Turn profile types on or off in Profile. Turning one off never deletes anything.</p>
+        {groups.other.length ? <div className="sections-other-group">
+          <button type="button" className="sections-expand-button" aria-expanded={showOtherSections} aria-controls="sections-other-list" onClick={() => setShowOtherSections(!showOtherSections)}>
+            {showOtherSections ? "Hide other sections" : `Other sections · ${groups.other.length}`}
+            {!showOtherSections && otherStillVisible ? ` (${otherStillVisible} still on your card)` : ""}
+          </button>
+          {showOtherSections ? <>
+            <p className="sections-type-note">Not usually used for {typeLabel}. Any section here that is ON still shows on your card, under More in its menu.</p>
+            <ol id="sections-other-list" className={`section-config-list${draggingId ? " is-sorting" : ""}`} aria-label="Other sections">
+              {groups.other.map((section) => renderSectionRow(section, true))}
+            </ol>
+          </> : null}
+        </div> : null}
         <div className="sections-editor-footer">
           <button type="button" className="btn btn-outline min-h-11" disabled={config.sections.filter((section: any) => section.type === "custom").length >= 12} onClick={addCustomSection} >
             <Plus aria-hidden="true" size={15} /> Add Custom Section

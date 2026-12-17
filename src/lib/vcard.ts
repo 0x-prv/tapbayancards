@@ -41,16 +41,20 @@ export function sanitizeVCardFilename(name: string): string {
  * organization is kept as a NOTE line so it is still saved but never becomes
  * the contact's name. Professional profiles use Company / Business as ORG;
  * student profiles use School / University, with the student status and
- * course as TITLE. The other profile type's stored values are never included.
+ * course as TITLE; gamer profiles use Team / Guild, with the IGN and main game
+ * as TITLE. The other profile types' stored values are never included.
  */
 export function buildVCardLines(profile: VCardProfile): string[] {
   const fullName = profile.name.trim();
   const identity = normalizeProfileIdentity(profile.identity);
-  const organization = identity.profileType === "student" ? identity.school : profile.business.trim();
-  const organizationLabel = identity.profileType === "student" ? "School / University" : "Company / Business";
-  const title = identity.profileType === "student"
+  const type = identity.profileType;
+  const organization = type === "student" ? identity.school : type === "gamer" ? identity.team : profile.business.trim();
+  const organizationLabel = type === "student" ? "School / University" : type === "gamer" ? "Team / Guild" : "Company / Business";
+  const title = type === "student"
     ? [identity.studentStatus, identity.course].filter(Boolean).join(", ")
-    : profile.title.trim();
+    : type === "gamer"
+      ? [identity.ign ? `IGN ${identity.ign}` : "", identity.mainGame].filter(Boolean).join(", ")
+      : profile.title.trim();
 
   const lines = [
     "BEGIN:VCARD",

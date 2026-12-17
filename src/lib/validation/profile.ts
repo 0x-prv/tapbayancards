@@ -5,7 +5,7 @@ import { imageAdjustmentSchema } from "@/lib/validation/image-adjustment";
 import { PROFILE_PHOTO_STYLES, DEFAULT_PROFILE_PHOTO_STYLE } from "@/types/profile";
 import { PROFESSION_COVER_IDS, PROFESSION_COVER_MODES } from "@/types/profession-cover";
 import { profileSectionContentSchema, profileSectionsConfigSchema } from "@/lib/validation/profile-sections";
-import { PROFILE_IDENTITY_LIMITS, PROFILE_TYPES } from "@/types/profile-identity";
+import { normalizeProfileIdentity, PROFILE_IDENTITY_LIMITS, PROFILE_TYPES } from "@/types/profile-identity";
 import { christmasModeSchema } from "./christmas.ts";
 import { PAYMENT_METHODS, PROFILE_STATUS_DURATIONS, PROFILE_STATUS_ICONS, PROFILE_STATUS_TYPES } from "@/types/profile";
 export const receivePaymentsSchema = z.object({
@@ -80,13 +80,17 @@ function isPublicHttpUrl(value: string): boolean {
         return false;
     }
 }
-/** Professional or student identity. Every text field is optional; both sets are stored so switching types loses nothing. */
+/** Professional, student or gamer identity. Every text field is optional; every set is stored so switching types loses nothing. */
 export const profileIdentitySchema = z.object({
     profileType: z.enum(PROFILE_TYPES).default("professional"),
+    profileTypes: z.array(z.enum(PROFILE_TYPES)).max(PROFILE_TYPES.length).default([]),
     studentStatus: z.string().trim().max(PROFILE_IDENTITY_LIMITS.studentStatus).default(""),
     school: z.string().trim().max(PROFILE_IDENTITY_LIMITS.school).default(""),
-    course: z.string().trim().max(PROFILE_IDENTITY_LIMITS.course).default("")
-}).strict();
+    course: z.string().trim().max(PROFILE_IDENTITY_LIMITS.course).default(""),
+    ign: z.string().trim().max(PROFILE_IDENTITY_LIMITS.ign).default(""),
+    mainGame: z.string().trim().max(PROFILE_IDENTITY_LIMITS.mainGame).default(""),
+    team: z.string().trim().max(PROFILE_IDENTITY_LIMITS.team).default("")
+}).strict().transform((identity) => normalizeProfileIdentity(identity));
 export const profileFieldsSchema = z.object({
     // Identity fields are optional: an owner can save with any of them blank.
     name: z.string().trim().max(120).default(""),

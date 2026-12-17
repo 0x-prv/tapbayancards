@@ -1,3 +1,5 @@
+import type { ProfileType } from "./profile-identity.ts";
+
 export const PROFILE_SECTION_TYPES = [
   "about-me", "projects", "skills", "experience", "highlights", "work-services", "education", "certifications", "achievements", "testimonials", "resume-cv", "products", "business-hours", "location", "booking", "contact-me", "gallery", "gaming-ids", "reviews", "custom",
 ] as const;
@@ -116,4 +118,65 @@ export function moveSectionEntry<T>(entries: readonly T[], index: number, direct
   const moved = [...entries];
   [moved[index], moved[target]] = [moved[target], moved[index]];
   return moved;
+}
+
+/**
+ * Which built-in sections the Manage → Content page lists first for each
+ * profile type. This only groups the owner's list: it never turns a section
+ * on or off and never changes the public card, so a section from another type
+ * that is turned on keeps showing to visitors.
+ */
+export const SHARED_PROFILE_SECTIONS = ["about-me", "contact-me", "gallery"] as const satisfies ReadonlyArray<BuiltInProfileSectionType>;
+export const PROFILE_TYPE_SECTIONS = {
+  professional: ["work-services", "experience", "projects", "skills", "certifications", "resume-cv", "products", "business-hours", "location", "booking", "testimonials", "reviews", "highlights"],
+  student: ["education", "projects", "skills", "achievements", "certifications", "resume-cv", "highlights", "experience"],
+  gamer: ["gaming-ids", "highlights", "achievements"],
+} as const satisfies Record<ProfileType, ReadonlyArray<BuiltInProfileSectionType>>;
+
+/** Shared sections and custom sections belong to every profile type. */
+export function isSectionForProfileType(section: { type: string }, profileType: ProfileType): boolean {
+  if (section.type === "custom") return true;
+  return (SHARED_PROFILE_SECTIONS as readonly string[]).includes(section.type) || (PROFILE_TYPE_SECTIONS[profileType] as readonly string[]).includes(section.type);
+}
+
+/** Splits sections (kept in the order given) into the ones for any of these profile types and the rest. */
+export function groupSectionsByProfileType<T extends { type: string }>(sections: readonly T[], profileTypes: readonly ProfileType[]): { forType: T[]; other: T[] } {
+  const forType: T[] = [];
+  const other: T[] = [];
+  for (const section of sections) (profileTypes.some((type) => isSectionForProfileType(section, type)) ? forType : other).push(section);
+  return { forType, other };
+}
+
+export type ProfileMenuGroup<T> = { key: ProfileType | "more"; sections: T[] };
+
+/**
+ * The public card's menu: one group per turned-on profile type with its
+ * visible sections, then "more" with every visible section that belongs to
+ * none of them (shared and custom sections included), so a section that is
+ * ON is always reachable. A section can sit in two type groups, such as
+ * Projects for a professional who is also a student. Empty groups are left
+ * out.
+ */
+export function groupProfileMenuSections<T extends { type: string }>(sections: readonly T[], profileTypes: readonly ProfileType[]): ProfileMenuGroup<T>[] {
+  const inTypeGroup = (section: T, type: ProfileType) => (PROFILE_TYPE_SECTIONS[type] as readonly string[]).includes(section.type);
+  const groups: ProfileMenuGroup<T>[] = profileTypes.map((type) => ({ key: type, sections: sections.filter((section) => inTypeGroup(section, type)) }));
+  groups.push({ key: "more", sections: sections.filter((section) => !profileTypes.some((type) => inTypeGroup(section, type))) });
+  return groups.filter((group) => group.sections.length);
+}
+
+/**
+ * Moves one section a step up or down among the rows of its group (a
+ * subsequence of `all` in saved order). Only the two swapped sections change
+ * slots; every section outside the group keeps its place. Returns the whole
+ * renumbered list, or null when the move is not possible.
+ */
+export function moveSectionWithinGroup<T extends { id: string }>(all: readonly T[], group: readonly T[], id: string, direction: number): Array<T & { order: number }> | null {
+  const from = group.findIndex((section) => section.id === id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= group.length) return null;
+  const nextGroup = [...group];
+  [nextGroup[from], nextGroup[to]] = [nextGroup[to], nextGroup[from]];
+  const groupIds = new Set(group.map((section) => section.id));
+  let cursor = 0;
+  return all.map((section) => (groupIds.has(section.id) ? nextGroup[cursor++] : section)).map((section, order) => ({ ...section, order }));
 }
