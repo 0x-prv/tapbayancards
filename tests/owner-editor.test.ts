@@ -101,7 +101,8 @@ test("activation completes with safe public-card actions and protected media upl
   assert.match(source, /fetch\("\/api\/upload"/);
   assert.doesNotMatch(source, /kind: "cover"|CoverImageUpload/);
   assert.match(source, /\/card\/\$\{encodeURIComponent\(slug\)\}/);
-  assert.match(source, /Activation progress/);
+  assert.match(source, /Activate my card/);
+  assert.doesNotMatch(source, /Activation progress/);
   assert.match(source, /target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(source, /secret.*publicPath|publicPath.*secret/);
 });

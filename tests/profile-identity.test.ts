@@ -9,7 +9,7 @@ import { profileFieldsSchema } from "../src/lib/validation/profile.ts";
 import { buildVCardDataUrl, buildVCardLines, sanitizeVCardFilename } from "../src/lib/vcard.ts";
 import { getProfileIdentityLines, normalizeProfileIdentity, type ProfileIdentity } from "../src/types/profile-identity.ts";
 import { toProfileDraft, validateDraft } from "../src/components/owner/owner-types.ts";
-import { validateActivationStep } from "../src/components/owner/activation-steps.ts";
+import { validateActivationForm } from "../src/components/owner/activation-steps.ts";
 import { createEmptySectionContent } from "../src/types/profile-sections.ts";
 import { profileSectionContentSchema } from "../src/lib/validation/profile-sections.ts";
 
@@ -59,7 +59,7 @@ test("a professional profile saves with full name, job title, and company all em
   assert.equal(errors.name, undefined);
   assert.equal(errors.title, undefined);
   assert.equal(errors.business, undefined);
-  assert.deepEqual(validateActivationStep(draft, true, 2), {});
+  assert.deepEqual(validateActivationForm(draft), {});
 });
 
 test("a professional profile with optional fields filled validates and shows them", () => {

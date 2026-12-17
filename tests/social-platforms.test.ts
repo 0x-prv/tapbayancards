@@ -8,11 +8,10 @@ import type { PublicProfile } from "../src/types/profile.ts";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("the six additional social platforms are shared by setup, Manage, validation, and rendering", () => {
+test("the six additional social platforms are shared by Manage, validation, and rendering", () => {
   for (const platform of ["discord", "whatsapp", "threads", "x", "telegram", "spotify"] as const) {
     assert.ok(SOCIAL_PLATFORMS.includes(platform));
     assert.ok(SOCIAL_PLATFORM_META[platform].label);
-    assert.match(source("../src/components/owner/activation-form.tsx"), /SOCIAL_PLATFORM_META/);
     assert.match(source("../src/components/editor/social-editor.tsx"), /SOCIAL_PLATFORM_META/);
     assert.match(source("../src/components/profile/social-icon-links.tsx"), new RegExp(`\\b${platform}:`));
   }

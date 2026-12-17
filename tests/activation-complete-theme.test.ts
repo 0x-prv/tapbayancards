@@ -4,7 +4,7 @@ import test from "node:test";
 
 const form = readFileSync(new URL("../src/components/owner/activation-form.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-const complete = form.slice(form.indexOf("function ActivationComplete("), form.indexOf("function ReviewGroup("));
+const complete = form.slice(form.indexOf("function ActivationComplete("), form.indexOf("function StepHeading("));
 
 test("activation success screen uses the same shared surfaces as the activation steps", () => {
   assert.ok(complete.length > 0, "ActivationComplete should exist");

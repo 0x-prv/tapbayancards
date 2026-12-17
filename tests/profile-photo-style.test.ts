@@ -26,7 +26,8 @@ test("redemption defaults and carries photo framing settings into the claim sche
   const activation = source("../src/components/owner/activation-form.tsx");
   assert.match(activation, /profilePhotoShape: draft\.profilePhotoShape/);
   assert.match(activation, /profilePhotoSoftFade: draft\.profilePhotoSoftFade/);
-  assert.match(activation, /PhotoAdjustmentEditor label="Profile photo framing"/);
+  // Framing, shape and fade start on their defaults at setup and are edited in Manage > Appearance.
+  assert.doesNotMatch(activation, /PhotoAdjustmentEditor/);
   assert.match(activation, /uploadedProfileImageUrl/);
   assert.match(activation, /\/api\/owner\/profile/);
 });
