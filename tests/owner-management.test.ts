@@ -24,13 +24,11 @@ test("content management opens the selected editor directly and supports built-i
   assert.ok(expected.includes("about-me"));
   assert.match(sectionsEditor, /section\.type === "custom" && section\.id === selectedContentId/);
   assert.match(sectionsEditor, /renderInlineEditor\?\.\(section\)/);
-  // The list is grouped by the turned-on profile types; the rest is folded under "Other sections".
-  assert.match(sectionsEditor, /groupSectionsByProfileType\(ordered/);
-  assert.match(sectionsEditor, /Other sections · \$\{groups\.other\.length\}/);
-  assert.match(sectionsEditor, /Hide other sections/);
+  assert.match(sectionsEditor, /View All Sections/);
+  assert.match(sectionsEditor, /Show Less/);
   assert.match(sectionsEditor, /section-config-icon/);
   assert.match(sectionsEditor, /section-reorder-controls[\s\S]*?section-config-icon[\s\S]*?section-config-copy[\s\S]*?section-visibility-toggle[\s\S]*?section-edit-button/);
-  assert.match(sectionsEditor, /moveSectionWithinGroup\(all, visible, id, direction\)/);
+  assert.match(sectionsEditor, /ordered\.slice\(0, 6\)/);
   assert.match(sectionsEditor, /className="section-drag-handle"[\s\S]*?onPointerDown=\{\(event\) => startDrag\(event, section\.id\)\}[\s\S]*?<GripVertical/);
   assert.match(sectionsEditor, /onKeyDown=\{\(event\) => handleKeyboardMove\(event, section\.id\)\}/);
   assert.doesNotMatch(sectionsEditor, /aria-label=\{`Move \$\{section\.title\} (up|down)`\}/);

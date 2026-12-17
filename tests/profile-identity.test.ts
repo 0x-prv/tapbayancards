@@ -44,7 +44,7 @@ function vcard(profile: Parameters<typeof buildVCardLines>[0]) {
 function field(lines: string[], name: string) {
   return lines.find((line) => line.startsWith(`${name}:`))?.slice(name.length + 1);
 }
-const student: ProfileIdentity = { profileType: "student", profileTypes: ["student"], studentStatus: "College Student", school: "University of the Philippines", course: "BS Computer Science", ign: "", mainGame: "", team: "" };
+const student: ProfileIdentity = { profileType: "student", studentStatus: "College Student", school: "University of the Philippines", course: "BS Computer Science" };
 
 test("a professional profile saves with full name, job title, and company all empty", () => {
   const parsed = profileFieldsSchema.safeParse({ ...base, name: "", title: "", business: "" });
@@ -65,7 +65,7 @@ test("a professional profile saves with full name, job title, and company all em
 test("a professional profile with optional fields filled validates and shows them", () => {
   const parsed = profileFieldsSchema.parse({ ...base, name: " Ana Reyes ", title: "Designer", business: "Reyes Studio", identity: { profileType: "professional" } });
   assert.equal(parsed.name, "Ana Reyes");
-  assert.deepEqual(parsed.identity, { profileType: "professional", profileTypes: ["professional"], studentStatus: "", school: "", course: "", ign: "", mainGame: "", team: "" });
+  assert.deepEqual(parsed.identity, { profileType: "professional", studentStatus: "", school: "", course: "" });
   assert.deepEqual(getProfileIdentityLines(parsed).map((line) => line.value), ["Designer", "Reyes Studio"]);
   assert.equal(profileFieldsSchema.safeParse({ ...base, name: "x".repeat(121) }).success, false);
   assert.equal(profileFieldsSchema.safeParse({ ...base, identity: { profileType: "teacher" } }).success, false);
@@ -95,25 +95,25 @@ test("switching between professional and student keeps both sets of data through
 
   current = await getProfileByCardId("card-identity", database);
   saved = await saveOwnerProfile("card-identity", profileFieldsSchema.parse({ ...base, name: "Ana Reyes", title: "Designer", business: "Reyes Studio", identity: { ...current!.identity!, profileType: "professional" } }), [], "owner-session", database, { expectedUpdatedAt: current!.updatedAt });
-  assert.deepEqual(saved.profile.identity, { ...student, profileType: "professional", profileTypes: ["professional", "student"] });
+  assert.deepEqual(saved.profile.identity, { ...student, profileType: "professional" });
   assert.equal(saved.profile.title, "Designer");
 
   // A save that does not send identity keeps what is stored.
   current = await getProfileByCardId("card-identity", database);
   saved = await saveOwnerProfile("card-identity", profileFieldsSchema.parse({ ...base, name: "Ana Reyes", title: "Designer", business: "Reyes Studio" }), [], "owner-session", database, { expectedUpdatedAt: current!.updatedAt });
-  assert.deepEqual(saved.profile.identity, { ...student, profileType: "professional", profileTypes: ["professional", "student"] });
+  assert.deepEqual(saved.profile.identity, { ...student, profileType: "professional" });
   assert.equal(JSON.parse(String(sqlite.prepare("SELECT identity_json FROM public_profiles WHERE card_id=?").get("card-identity")?.identity_json)).school, student.school);
 
   // The editor draft also keeps both sets when the type is toggled.
   const draft = toProfileDraft({ slug: "x", name: "Ana", title: "Designer", business: "Reyes Studio", bio: "", phone: "", email: "", industry: "barbershop", identity: student });
   const toggled = { ...draft, identity: { ...draft.identity!, profileType: "professional" as const } };
-  assert.deepEqual(toProfileDraft(toggled).identity, { ...student, profileType: "professional", profileTypes: ["professional", "student"] });
+  assert.deepEqual(toProfileDraft(toggled).identity, { ...student, profileType: "professional" });
   assert.equal(toProfileDraft(toggled).title, "Designer");
 });
 
 test("existing profiles without identity data stay professional and compatible", () => {
-  assert.deepEqual(normalizeProfileIdentity(undefined), { profileType: "professional", profileTypes: ["professional"], studentStatus: "", school: "", course: "", ign: "", mainGame: "", team: "" });
-  assert.deepEqual(normalizeProfileIdentity({ profileType: "unknown", school: 42 }), { profileType: "professional", profileTypes: ["professional"], studentStatus: "", school: "", course: "", ign: "", mainGame: "", team: "" });
+  assert.deepEqual(normalizeProfileIdentity(undefined), { profileType: "professional", studentStatus: "", school: "", course: "" });
+  assert.deepEqual(normalizeProfileIdentity({ profileType: "unknown", school: 42 }), { profileType: "professional", studentStatus: "", school: "", course: "" });
   assert.deepEqual(toProfileDraft({ slug: "x", name: "Ana", title: "Designer", business: "Studio", bio: "", phone: "", email: "", industry: "barbershop" }).identity, normalizeProfileIdentity(undefined));
   const legacy = { slug: "x", name: "Ana Reyes", title: "Designer", business: "Reyes Studio", phone: "", email: "" };
   assert.deepEqual(getProfileIdentityLines(legacy).map((line) => line.value), ["Designer", "Reyes Studio"]);
@@ -188,7 +188,7 @@ test("identity is stored in identity_json and section_content_json keeps its ori
 test("existing profiles without identity_json read as Professional with their sections intact", async () => {
   const { sqlite, database } = fixture();
   const profile = await getProfileByCardId("card-identity", database);
-  assert.deepEqual(profile?.identity, { profileType: "professional", profileTypes: ["professional"], studentStatus: "", school: "", course: "", ign: "", mainGame: "", team: "" });
+  assert.deepEqual(profile?.identity, { profileType: "professional", studentStatus: "", school: "", course: "" });
   assert.equal(profile?.sectionContent.location?.address, "Manila");
   assert.deepEqual([profile?.name, profile?.title, profile?.business], ["Ana Reyes", "Designer", "Reyes Studio"]);
   sqlite.prepare("UPDATE public_profiles SET identity_json=? WHERE card_id=?").run("not json", "card-identity");
@@ -203,7 +203,7 @@ test("professional and student identities persist across reads", async () => {
   current = await getProfileByCardId("card-identity", database);
   await saveOwnerProfile("card-identity", saveInput({ identity: { profileType: "professional" } }), [], "owner-session", database, { expectedUpdatedAt: current!.updatedAt });
   const reread = await getProfileByCardId("card-identity", database);
-  assert.deepEqual(reread?.identity, { profileType: "professional", profileTypes: ["professional"], studentStatus: "", school: "", course: "", ign: "", mainGame: "", team: "" });
+  assert.deepEqual(reread?.identity, { profileType: "professional", studentStatus: "", school: "", course: "" });
   assert.equal(reread?.business, "Reyes Studio");
 });
 

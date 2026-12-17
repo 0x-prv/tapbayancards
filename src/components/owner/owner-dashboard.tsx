@@ -717,7 +717,7 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
               <div className="min-w-0">
                 <h1 id="manage-title" className="owner-overview-name">{draft.name || "Your name"}</h1>
                 <p className="mt-1 text-sm text-text-secondary">
-                  {getProfileIdentityLines(draft)[0]?.value || (draft.identity?.profileType === "student" ? "Add your school details in Profile" : draft.identity?.profileType === "gamer" ? "Add your IGN in Profile" : "Add a job title in Profile")}
+                  {getProfileIdentityLines(draft)[0]?.value || (draft.identity?.profileType === "student" ? "Add your school details in Profile" : "Add a job title in Profile")}
                 </p>
               </div>
             </div>
@@ -1288,7 +1288,7 @@ function HelpPanel() {
     const items = [
         [
             "Change your details",
-            "Choose Profile to edit your name and your professional, student or gamer details. Choose Contact & Socials to update your phone, email, or social links."
+            "Choose Profile to edit your name and your professional or student details. Choose Contact & Socials to update your phone, email, or social links."
         ],
         [
             "Choose what people see",
