@@ -671,7 +671,8 @@ a.profile-section-navigation-link:hover { color: var(--brand-primary-hover); }
 .profile-section-navigation-button:focus-visible, .profile-section-navigation-link:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 2px; }
 .profile-content-sections { display: grid; min-width: 0; }
 .profile-section-reveal { min-width: 0; }
-.profile-section-reveal[data-editorial-reveal="enter"] { animation: .46s cubic-bezier(.2, .75, .25, 1) both profile-editorial-reveal; }
+/* backwards, not both: once the section has settled it drops its transform, so full-screen viewers inside it cover the whole screen again. */
+.profile-section-reveal[data-editorial-reveal="enter"] { animation: var(--motion-slow, .34s) var(--motion-ease, cubic-bezier(.22, 1, .36, 1)) backwards profile-editorial-reveal; }
 @keyframes profile-editorial-reveal {
   0% { opacity: 0; transform: translateY(9px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1088,3 +1089,39 @@ a.profile-section-navigation-link:hover { color: var(--brand-primary-hover); }
 .christmas-photo-field { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .christmas-photo-preview, .christmas-photo-empty { width: 128px; aspect-ratio: 4 / 3; flex: none; border: 1px solid var(--border); border-radius: 12px; object-fit: cover; object-position: 50% 35%; }
 .christmas-photo-empty { display: grid; place-items: center; border-style: dashed; background: var(--surface-muted); color: var(--text-secondary); }
+
+/* UX polish (Tapbayan): sheet entrances, hit areas, logo blending, dark depth, image edges. */
+/* Slow in, snappy timing, staging: sheets rise from the bottom on phones and settle in place on wider screens. */
+@media (prefers-reduced-motion: no-preference) {
+  .payment-dialog[open], .contact-exchange-dialog[open] { animation: ux-sheet-up 280ms var(--motion-ease) both; }
+  .payment-dialog[open]::backdrop, .contact-exchange-dialog[open]::backdrop { animation: ux-backdrop-in 200ms var(--motion-ease-standard) both; }
+  .profile-status-overlay, .profile-viewer-backdrop { animation: ux-backdrop-in 200ms var(--motion-ease-standard) both; }
+  .profile-status-dialog, .profile-viewer-panel { animation: ux-sheet-up 280ms var(--motion-ease) both; }
+  .profile-gallery-viewer-content.is-active { animation: ux-fade-in 200ms var(--motion-ease) both; }
+  .contact-exchange-success-icon { animation: ux-pop-in 320ms var(--motion-ease) 80ms both; }
+  @media (min-width: 560px) {
+    .contact-exchange-dialog[open], .profile-status-dialog { animation-name: ux-dialog-in; animation-duration: 220ms; }
+  }
+  @media (min-width: 640px) {
+    .payment-dialog[open], .profile-viewer-panel { animation-name: ux-dialog-in; animation-duration: 220ms; }
+  }
+}
+/* Bigger hit areas: 40px links reach 44px without changing their look. */
+.profile-business-links a, .profile-resume-actions a, .profile-editorial-card a { position: relative; }
+.profile-business-links a:before, .profile-resume-actions a:before, .profile-editorial-card a:before { position: absolute; inset: -2px 0; content: ""; }
+.owner-help-item summary { position: relative; }
+.owner-help-item summary:before { position: absolute; inset: -8px 0; content: ""; }
+/* Multiply blending: a logo with a white background melts into its frame in light mode. */
+.profile-business-logo-frame { display: grid; flex: none; place-items: center; width: 64px; height: 64px; padding: 5px; border: 1px solid var(--profile-border); border-radius: 14px; background: var(--profile-control); overflow: hidden; }
+.profile-business-logo-frame .profile-business-logo { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 9px; background: transparent; mix-blend-mode: multiply; }
+.public-profile-page .profile-business-logo-frame { width: 56px; height: 56px; border-radius: 11px; }
+.public-profile-page .profile-business-logo-frame .profile-business-logo { width: 100%; height: 100%; border-radius: 6px; }
+.public-profile-page--dark .profile-business-logo-frame .profile-business-logo { mix-blend-mode: normal; }
+/* Alpha borders: a faint inner edge keeps white photos from melting into a white page. */
+.profile-cover-image, .profile-project-cover { position: relative; }
+.profile-cover-image:has(img):after, .profile-project-cover:has(img):after { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06); content: ""; pointer-events: none; }
+.public-profile-page--dark .profile-cover-image:has(img):after, .public-profile-page--dark .profile-project-cover:has(img):after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+/* Dark mode depth: raised surfaces get a faint lighter top edge, since shadows barely show on dark. */
+.public-profile-page--dark :is(.payment-dialog, .contact-exchange-dialog, .profile-viewer-panel, .profile-project-card, .profile-editorial-card),
+.manage-theme[data-manage-theme="dark"] :is(.surface-card, .owner-save-bar),
+.manage-theme[data-manage-theme="dark"] .profile-status-dialog { border-top-color: rgb(255 255 255 / .12); }

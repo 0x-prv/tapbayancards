@@ -20,7 +20,7 @@ export function CopyButton({ value, label = "Copy", successLabel = "Copied", cla
     return <span className={`inline-flex min-w-0 flex-col items-stretch ${className}`.trim()}>
       <button type="button" onClick={handleCopy} className="btn btn-outline min-h-11 px-3 text-xs" aria-label={label}>
         <span aria-hidden="true">
-          {state === "success" ? <Check size={14} /> : state === "error" ? <AlertCircle size={14} /> : <Clipboard size={14} />}
+          {state === "success" ? <Check key="success" className="icon-swap" size={14} /> : state === "error" ? <AlertCircle key="error" className="icon-swap" size={14} /> : <Clipboard key="idle" size={14} />}
         </span>
         {state === "success" ? successLabel : state === "error" ? "Try again" : label}
       </button>

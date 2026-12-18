@@ -202,10 +202,38 @@ export function validateUrl(value: string): string | undefined {
     }
     return undefined;
 }
+/**
+ * Postel's law: accept a web address typed without https:// (calendly.com/me,
+ * www.shop.ph) and add it, so the owner is not stopped by a missing prefix.
+ * Anything that already has a scheme, or does not look like a web address, is
+ * returned trimmed and otherwise untouched for the normal checks to judge.
+ */
+export function normalizeWebAddress(value: string): string {
+    const trimmed = value.trim();
+    if (!trimmed || /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) || /^(?:mailto|tel|sms):/i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith("//")) return `https:${trimmed}`;
+    if (/^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(trimmed)) return `https://${trimmed}`;
+    return trimmed;
+}
+
+/** Cleans what the owner typed before checking and saving: stray spaces and missing https://. */
+export function normalizeDraftInput(draft: ProfileDraft): ProfileDraft {
+    const email = draft.email.trim();
+    const phone = draft.phone.trim();
+    const ctaUrl = draft.cta ? normalizeWebAddress(draft.cta.url) : "";
+    const businessWebsite = normalizeWebAddress(draft.businessWebsite);
+    const businessLinks = draft.businessLinks.map((link) => {
+        const url = normalizeWebAddress(link.url);
+        return url === link.url ? link : { ...link, url };
+    });
+    const linksChanged = businessLinks.some((link, index) => link !== draft.businessLinks[index]);
+    if (email === draft.email && phone === draft.phone && (!draft.cta || ctaUrl === draft.cta.url) && businessWebsite === draft.businessWebsite && !linksChanged) return draft;
+    return { ...draft, email, phone, cta: draft.cta ? { ...draft.cta, url: ctaUrl } : draft.cta, businessWebsite, businessLinks: linksChanged ? businessLinks : draft.businessLinks };
+}
 export function validateDraft(draft: ProfileDraft): FieldErrors {
     const errors: FieldErrors = {};
     if (!draft.phone.trim()) errors.phone = "Add a phone number.";
-    if (!draft.email.trim() || !/^\S+@\S+\.\S+$/.test(draft.email)) {
+    if (!draft.email.trim() || !/^\S+@\S+\.\S+$/.test(draft.email.trim())) {
         errors.email = "Enter a valid email address.";
     }
     if (draft.ctaEnabled) {

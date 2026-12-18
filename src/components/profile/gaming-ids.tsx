@@ -46,7 +46,7 @@ function GamingIdRow({ entry }: { entry: GamingIdEntry }) {
       <span className="sr-only" role="status" aria-live="polite">{copied ? GAMING_UID_COPIED_MESSAGE : state.status === "error" ? state.message : ""}</span>
     </div>
     <button type="button" className={`profile-gaming-copy-button${copied ? " is-copied" : ""}`} onClick={() => void handleCopy()} aria-label={copied ? `${entry.game} UID copied` : `Copy ${entry.game} UID`}>
-      {copied ? <Check aria-hidden="true" size={15} /> : <Copy aria-hidden="true" size={15} />}
+      {copied ? <Check key="copied" className="icon-swap" aria-hidden="true" size={15} /> : <Copy key="copy" aria-hidden="true" size={15} />}
       <span>{copied ? "Copied" : "Copy UID"}</span>
     </button>
   </li>;

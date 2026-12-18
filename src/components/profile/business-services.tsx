@@ -22,7 +22,7 @@ function safeExternalUrl(value: any) {
     const headingId = id ? `${id}-heading` : "business-services-heading";
     return <section id={id} tabIndex={id ? -1 : undefined} className="public-profile-panel profile-business-panel" aria-labelledby={headingId}>
       <div className="profile-business-heading">
-        {logoUrl ? <img className="profile-business-logo" src={logoUrl} alt={name?.trim() ? `${name} logo` : "Business logo"} width={72} height={72} loading="lazy" decoding="async" /> : null}
+        {logoUrl ? <span className="profile-business-logo-frame"><img className="profile-business-logo" src={logoUrl} alt={name?.trim() ? `${name} logo` : "Business logo"} width={72} height={72} loading="lazy" decoding="async" /></span> : null}
         <div className="min-w-0">
           <ProfileSectionHeading id={headingId} icon={icon} title={heading || name?.trim() || "Business & Services"} />
           {name?.trim() && name.trim() !== heading?.trim() ? <p className="profile-business-name">{name}</p> : null}

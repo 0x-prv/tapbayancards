@@ -1,5 +1,5 @@
 "use client";
-import { AlertCircle, ArrowLeft, ArrowUpRight, Copy, FileText, LogOut, ShieldCheck, UserRound, CircleHelp, CreditCard, ContactRound, Palette, Inbox, Gift } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, Check, Copy, FileText, LogOut, ShieldCheck, UserRound, CircleHelp, CreditCard, ContactRound, Palette, Inbox, Gift } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,7 @@ import { ResumeEditor } from "@/components/editor/resume-editor";
 import { SectionsEditor } from "@/components/editor/sections-editor";
 import { GoogleLinkButton } from "@/components/owner/google-link-button";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
-import { buildProfileStatusSavePayload, cloneProfileDraft, EDITOR_SECTIONS, type EditorSectionId, getEditorStatus, getOwnerPublicCardPath, toProfileDraft, validateDraft } from "@/components/owner/owner-types";
+import { buildProfileStatusSavePayload, cloneProfileDraft, EDITOR_SECTIONS, type EditorSectionId, getEditorStatus, getOwnerPublicCardPath, normalizeDraftInput, toProfileDraft, validateDraft } from "@/components/owner/owner-types";
 import type { ProfileDraft } from "@/components/owner/owner-types";
 import { createDraftPortfolioImageId } from "@/types/portfolio";
 import { DEFAULT_IMAGE_ADJUSTMENT } from "@/types/image-adjustment";
@@ -346,7 +346,12 @@ export function OwnerDashboard({ cardId, profileUpdatedAt, profile, ownerResume,
         if (nextErrors.ctaLabel || nextErrors.ctaUrl || nextErrors.expertise || nextErrors.businessDetails || nextErrors.content || nextErrors.portfolio) return "content";
         return "profile";
     }
-    async function handleSave() {
+    function handleSave() {
+        const normalizedDraft = normalizeDraftInput(draft);
+        if (normalizedDraft !== draft) setDraft(normalizedDraft);
+        return saveDraft(normalizedDraft);
+    }
+    async function saveDraft(draft: ProfileDraft) {
         if (galleryUploading) {
             setStatus(getEditorStatus("warning", "Wait for Gallery uploads to finish before saving."));
             return;
@@ -1263,7 +1268,7 @@ function NfcCardPanel({ status, url, copied, onCopy }: any) {
           <p className="mt-2 break-all font-mono text-sm text-text-secondary">{url}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="btn btn-outline min-h-11" onClick={onCopy}>
-              <Copy aria-hidden="true" size={15} />
+              {copied ? <Check key="copied" className="icon-swap" aria-hidden="true" size={15} /> : <Copy key="copy" aria-hidden="true" size={15} />}
               {copied ? "Link copied" : "Copy link"}
             </button>
             <Link href={url} target="_blank" rel="noopener noreferrer" className="btn btn-quiet min-h-11">

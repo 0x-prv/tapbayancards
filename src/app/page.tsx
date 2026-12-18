@@ -63,7 +63,7 @@ function NfcExperience() {
           className="relative aspect-[1.586/1] overflow-hidden rounded-tap-xl border border-white/15 bg-surface-inverse p-5 text-text-on-dark shadow-[var(--shadow-md)] sm:p-7"
         >
           <div
-            className="pointer-events-none absolute inset-4 rounded-tap-lg border border-white/10 sm:inset-5"
+            className="pointer-events-none absolute inset-4 rounded-[12px] border border-white/10 sm:inset-5 sm:rounded-[8px]"
           />
           <div className="relative flex h-full flex-col justify-between">
             <div className="flex items-start justify-between gap-4">

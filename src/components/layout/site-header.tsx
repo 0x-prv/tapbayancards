@@ -42,7 +42,7 @@ export function SiteHeader({ inverse = false, isOwner = false, backHref, backLab
           {!backHref && !isOwner ? <Link href="/card/demo" className="btn btn-secondary min-h-11 px-3 text-sm sm:px-4"><span className="sm:hidden">Demo</span><span className="hidden sm:inline">See live card</span><ArrowUpRight aria-hidden="true" size={15} /></Link> : null}
         </div>
       </div>
-      {showHomeNavigation ? <nav className="border-t border-border md:hidden" aria-label="Mobile primary navigation"><div className="content-shell flex gap-5 overflow-x-auto py-2.5 text-xs font-bold text-text-secondary"><a className="flex min-h-8 shrink-0 items-center" href="#experience">Experience</a><a className="flex min-h-8 shrink-0 items-center" href="#how-it-works">How it works</a><a className="flex min-h-8 shrink-0 items-center" href="#customize">Customize</a></div></nav> : null}
+      {showHomeNavigation ? <nav className="border-t border-border md:hidden" aria-label="Mobile primary navigation"><div className="content-shell scroll-fade-x flex gap-5 overflow-x-auto py-2.5 text-xs font-bold text-text-secondary"><a className="hit-area flex min-h-8 shrink-0 items-center" href="#experience">Experience</a><a className="hit-area flex min-h-8 shrink-0 items-center" href="#how-it-works">How it works</a><a className="hit-area flex min-h-8 shrink-0 items-center" href="#customize">Customize</a></div></nav> : null}
     </header>
   );
 }
